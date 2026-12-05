@@ -1,0 +1,1126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Local AI Chat</title>
+<meta name="description" content="A private, single-file chat UI for local LLMs: Ollama, LM Studio, llama.cpp, Jan, any OpenAI-compatible server, or Chrome's built-in Gemini Nano.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🤖</text></svg>">
+<style>
+:root{
+  --bg:#0f1115; --panel:#161922; --panel2:#1d212c; --border:#2a2f3c;
+  --text:#e6e8ee; --muted:#8b92a5; --accent:#7c9cff; --accent2:#5b7cf0;
+  --user:#25304d; --danger:#ff6b6b; --ok:#4ade80;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);
+  display:grid;grid-template-columns:270px 1fr;overflow:hidden}
+button{font:inherit;color:inherit;background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:6px 10px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:disabled{opacity:.5;cursor:default}
+button.primary{background:var(--accent2);border-color:var(--accent2);color:#fff}
+button.icon{padding:2px 8px}
+code{font:13px ui-monospace,Consolas,monospace}
+a{color:var(--accent)}
+
+/* ---------- sidebar ---------- */
+aside{background:var(--panel);border-right:1px solid var(--border);display:flex;flex-direction:column;min-height:0}
+.side-head{padding:14px;display:flex;flex-direction:column;gap:10px;border-bottom:1px solid var(--border)}
+.brand{font-weight:700;font-size:16px}
+.brand small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+#search{width:100%;padding:7px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font:inherit}
+#threadList{flex:1;overflow:auto;padding:4px 8px 8px}
+.group-label{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:12px 10px 4px}
+.thread{display:flex;align-items:center;gap:6px;padding:7px 10px;border-radius:8px;cursor:pointer;color:var(--muted)}
+.thread:hover{background:var(--panel2);color:var(--text)}
+.thread.active{background:var(--user);color:var(--text)}
+.thread .t{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.thread .act{visibility:hidden;border:none;background:none;padding:0 3px;color:var(--muted)}
+.thread:hover .act{visibility:visible}
+.thread .act:hover{color:var(--text)}
+.thread .act.del:hover{color:var(--danger)}
+.side-foot{padding:10px;border-top:1px solid var(--border);display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.side-foot button{white-space:nowrap;font-size:13.5px;padding:6px}
+
+/* ---------- main ---------- */
+main{display:flex;flex-direction:column;min-width:0;min-height:0}
+header{display:flex;align-items:center;gap:10px;padding:9px 16px;border-bottom:1px solid var(--border);background:var(--panel)}
+#title{font-weight:600;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:text;min-width:60px}
+.chip{font:12px ui-monospace,Consolas,monospace;color:var(--muted);background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:3px 8px;cursor:pointer;white-space:nowrap}
+.chip:hover{color:var(--text);border-color:var(--accent)}
+.model{display:flex;align-items:center;gap:6px;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:0 4px 0 10px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:0 0 8px}
+.dot.ok{background:var(--ok)} .dot.bad{background:var(--danger)} .dot.scan{background:#fbbf24;animation:blink 1s infinite}
+#modelSel{background:transparent;color:var(--text);border:none;font:inherit;font-size:13.5px;padding:6px 2px;max-width:230px;outline:none;cursor:pointer}
+#modelSel option,#modelSel optgroup{background:var(--panel)}
+.meter{width:80px;height:6px;background:var(--bg);border-radius:4px;overflow:hidden;border:1px solid var(--border);display:none}
+.meter.show{display:block}
+.meter>div{height:100%;width:0;background:var(--accent);transition:width .3s}
+#usageText{font-size:12px;color:var(--muted);white-space:nowrap}
+#banner{display:none;padding:10px 16px;background:#3a2d12;color:#ffd58a;border-bottom:1px solid #5a4520;font-size:14px}
+#banner.show{display:block}
+#banner code{background:#0004;padding:1px 5px;border-radius:4px;color:#ffe7b8}
+
+#messages{flex:1;overflow:auto;padding:24px 0}
+.msg{max-width:820px;margin:0 auto 18px;padding:0 20px;display:flex;gap:12px}
+.msg.user{flex-direction:row-reverse}
+.avatar{flex:0 0 30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:15px;background:var(--panel2);border:1px solid var(--border)}
+.bubble{flex:1;min-width:0}
+.msg.user .bubble{text-align:right}
+.msg.user .content{background:var(--user);padding:10px 14px;border-radius:12px;display:inline-block;max-width:100%;
+  white-space:pre-wrap;overflow-wrap:anywhere;text-align:left}
+.meta{font-size:11px;color:var(--muted);margin-top:4px}
+.content{overflow-wrap:anywhere}
+.content p{margin:0 0 10px}
+.content p:last-child{margin-bottom:0}
+.content pre{background:#0b0d12;border:1px solid var(--border);border-radius:8px;padding:12px;overflow:auto;position:relative;white-space:pre}
+.content pre .copy{position:absolute;top:6px;right:6px;font-size:11px;padding:2px 8px;opacity:.75}
+.content :not(pre)>code{background:var(--panel2);padding:1px 5px;border-radius:4px}
+.content ul,.content ol{margin:0 0 10px;padding-left:22px}
+.content h3{margin:12px 0 6px;font-size:1.05em}
+details.think{border-left:2px solid var(--border);padding:2px 0 2px 12px;margin:0 0 12px;color:var(--muted);font-size:13.5px}
+details.think summary{cursor:pointer;user-select:none;margin-bottom:4px}
+.cursor::after{content:"▋";animation:blink 1s steps(1) infinite;color:var(--accent);margin-left:2px}
+@keyframes blink{50%{opacity:0}}
+.note{max-width:820px;margin:0 auto 14px;padding:0 20px;font-size:13px;color:var(--muted);text-align:center}
+.note.err{color:var(--danger)}
+.empty{max-width:640px;margin:10vh auto 0;text-align:center;color:var(--muted);padding:0 20px}
+.empty h2{color:var(--text);margin-bottom:6px}
+.suggest{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:18px}
+.suggest button{color:var(--muted)}
+.suggest button:hover{color:var(--text)}
+
+/* setup guide */
+.guide{max-width:760px;margin:0 auto;padding:0 20px}
+.guide h2{margin:0 0 4px}
+.guide .lead{color:var(--muted);margin:0 0 16px}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:12px 16px;margin-bottom:10px}
+.card h3{margin:0 0 6px;font-size:15px;display:flex;gap:8px;align-items:center}
+.card ol,.card ul{margin:0;padding-left:20px}
+.card li{margin:3px 0}
+.card code{background:var(--bg);padding:1px 6px;border-radius:4px;border:1px solid var(--border);user-select:all}
+.tag{font-size:11px;font-weight:400;color:var(--muted);border:1px solid var(--border);border-radius:10px;padding:0 7px}
+.tag.good{color:var(--ok);border-color:#2f5d43}
+
+.composer{padding:12px 16px 14px;border-top:1px solid var(--border);background:var(--panel)}
+.composer-inner{max-width:820px;margin:0 auto;display:flex;gap:8px;align-items:flex-end}
+#input{flex:1;resize:none;max-height:200px;min-height:44px;padding:11px 14px;border-radius:12px;border:1px solid var(--border);
+  background:var(--bg);color:var(--text);font:inherit;outline:none}
+#input:focus{border-color:var(--accent)}
+#sendBtn{height:44px;min-width:76px}
+#sendBtn.stop{background:var(--danger);border-color:var(--danger)}
+.hint{max-width:820px;margin:6px auto 0;font-size:12px;color:var(--muted)}
+
+/* ---------- dialogs ---------- */
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:12px;padding:0;width:min(640px,94vw)}
+dialog.wide{width:min(820px,94vw)}
+dialog::backdrop{background:#0009}
+.dlg-head{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--border);font-weight:600}
+.dlg-body{padding:16px;max-height:68vh;overflow:auto}
+.dlg-body h4{margin:18px 0 6px}
+.dlg-body h4:first-child{margin-top:0}
+.dlg-foot{padding:12px 16px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px}
+.dlg-foot .left{margin-right:auto}
+.mem-item{display:flex;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--border);border-radius:8px;margin-bottom:6px;background:var(--panel2)}
+.mem-item .txt{flex:1}
+.row{display:flex;gap:8px;align-items:center}
+.field{width:100%;padding:7px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font:inherit;font-size:14px}
+.small{font-size:12.5px;color:var(--muted)}
+label.check{display:flex;gap:8px;align-items:center;margin:12px 0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid2 label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted)}
+.ep-row{display:grid;grid-template-columns:auto 1fr 170px auto;gap:6px;align-items:center;padding:8px;border:1px solid var(--border);border-radius:8px;margin-bottom:6px;background:var(--panel2)}
+.ep-row .ep-url{grid-column:2 / 4}
+.ep-row .ep-key{grid-column:2 / 4}
+#toast{position:fixed;bottom:100px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--border);
+  padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:10;max-width:80vw}
+#toast.show{opacity:1}
+@media (max-width:760px){body{grid-template-columns:1fr}aside{display:none}#tid,#usageText{display:none}}
+</style>
+</head>
+<body>
+
+<aside>
+  <div class="side-head">
+    <div class="brand">🤖 Local AI Chat<small>Private chat with models on your computer</small></div>
+    <button class="primary" id="newBtn">＋ New chat</button>
+    <input id="search" placeholder="Search chats…" autocomplete="off">
+  </div>
+  <div id="threadList"></div>
+  <div class="side-foot">
+    <button id="memBtn">🧠 Memory <span id="memCount"></span></button>
+    <button id="setBtn">⚙ Settings</button>
+    <button id="expBtn" title="Download all chats and memory as a JSON backup">⬇ Export</button>
+    <button id="impBtn" title="Restore chats from an exported JSON file">⬆ Import</button>
+    <input type="file" id="impFile" accept=".json,application/json" hidden>
+  </div>
+</aside>
+
+<main>
+  <header>
+    <div id="title" title="Double-click to rename">New chat</div>
+    <span class="chip" id="tid" title="Thread ID — click to copy"></span>
+    <div class="model" title="Model — detected automatically from the backends on your computer">
+      <span class="dot" id="dot"></span>
+      <select id="modelSel" aria-label="Model"></select>
+      <button class="icon" id="rescanBtn" title="Scan again for models" style="border:none;background:none">↻</button>
+    </div>
+    <div class="meter" id="meter" title="How much of the model's short-term memory this chat is using"><div id="meterBar"></div></div>
+    <span id="usageText"></span>
+    <button class="icon" id="helpBtn" title="How to connect a model">?</button>
+  </header>
+  <div id="banner"></div>
+  <div id="messages"></div>
+  <div class="composer">
+    <div class="composer-inner">
+      <textarea id="input" rows="1" placeholder="Message…"></textarea>
+      <button class="primary" id="sendBtn">Send</button>
+    </div>
+    <div class="hint">Enter to send · Shift+Enter for a new line · <code>/remember …</code> saves a fact · Chats are stored only in this browser.</div>
+  </div>
+</main>
+
+<!-- Memory -->
+<dialog id="memDlg">
+  <div class="dlg-head">🧠 Long-term memory <button class="icon" data-close>✕</button></div>
+  <div class="dlg-body">
+    <p class="small" style="margin-top:0">These facts are shared with <b>every</b> chat, so the AI remembers you across threads.
+      Auto-memory adds facts it notices in your messages; you can also type <code>/remember …</code> in any chat.</p>
+    <div id="memList"></div>
+    <div class="row" style="margin-top:12px">
+      <input id="memInput" class="field" placeholder="e.g. I am learning Flask and DSA in Python">
+      <button id="memAdd">Add</button>
+    </div>
+  </div>
+  <div class="dlg-foot"><button id="memClear" class="left">Clear all</button><button class="primary" data-close>Done</button></div>
+</dialog>
+
+<!-- Settings -->
+<dialog id="setDlg" class="wide">
+  <div class="dlg-head">⚙ Settings <button class="icon" data-close>✕</button></div>
+  <div class="dlg-body">
+    <h4>Assistant</h4>
+    <div class="row" style="justify-content:space-between"><span class="small">System prompt — how the AI should behave</span>
+      <button class="icon" id="sysReset" style="font-size:12px">Reset to default</button></div>
+    <textarea id="sysPrompt" class="field" rows="4" style="margin-top:6px"></textarea>
+    <label class="check"><input type="checkbox" id="autoMem"> Auto-memory: let the AI save facts about me from my messages</label>
+    <div class="grid2">
+      <label>Temperature (blank = model default)<input id="temp" class="field" type="number" min="0" max="2" step="0.1" placeholder="e.g. 0.7"></label>
+      <label>History sent per message (characters)<input id="histChars" class="field" type="number" min="2000" step="1000"></label>
+      <label>Ollama context window (num_ctx tokens)<input id="ollamaCtx" class="field" type="number" min="1024" step="1024"></label>
+    </div>
+
+    <h4>Backends</h4>
+    <p class="small" style="margin-top:0">The app scans these addresses for models when it opens. Turn off the ones you don't use.
+      “OpenAI-compatible” covers LM Studio, llama.cpp, Jan, LocalAI, vLLM, Groq, OpenRouter, OpenAI and more.
+      API keys are stored only in this browser — use them only on your own device.</p>
+    <div id="epList"></div>
+    <div class="row"><button id="epAdd">＋ Add backend</button><button id="epReset">Reset to defaults</button></div>
+
+    <h4>Data</h4>
+    <button id="wipeBtn" style="color:var(--danger)">Delete all chats &amp; memory</button>
+  </div>
+  <div class="dlg-foot"><button data-close>Cancel</button><button class="primary" id="setSave">Save</button></div>
+</dialog>
+
+<!-- Help -->
+<dialog id="helpDlg" class="wide">
+  <div class="dlg-head">Connect a model <button class="icon" data-close>✕</button></div>
+  <div class="dlg-body" id="helpBody"></div>
+  <div class="dlg-foot"><button class="primary" data-action="rescan">↻ Scan again</button></div>
+</dialog>
+
+<div id="toast"></div>
+
+<script>
+/* =========================================================================
+   Local AI Chat — https://github.com/saif-siddiqui06/local-ai-chat
+   One-file chat UI for local LLMs. Backends: Ollama, any OpenAI-compatible
+   server (LM Studio, llama.cpp, Jan, LocalAI, vLLM, cloud APIs) and
+   Chrome's built-in Gemini Nano. Data lives in localStorage ("lac.*").
+   MIT License.
+   ========================================================================= */
+const $ = s => document.querySelector(s);
+
+const K = {
+  threads: 'lac.threads',
+  memory:  'lac.memory',
+  settings:'lac.settings',
+  msgs: id => 'lac.msgs.' + id,
+};
+const DEFAULT_SYSTEM =
+  "You are a helpful, friendly assistant running locally on the user's computer. " +
+  "Answer clearly and concisely. Use Markdown and fenced code blocks for code. " +
+  "If you are not sure about something, say so instead of guessing.";
+const DEFAULT_ENDPOINTS = [
+  { id: 'ollama',   name: 'Ollama',              type: 'ollama', url: 'http://localhost:11434',   key: '', enabled: true },
+  { id: 'lmstudio', name: 'LM Studio',           type: 'openai', url: 'http://localhost:1234/v1', key: '', enabled: true },
+  { id: 'llamacpp', name: 'llama.cpp / LocalAI', type: 'openai', url: 'http://localhost:8080/v1', key: '', enabled: true },
+  { id: 'jan',      name: 'Jan',                 type: 'openai', url: 'http://localhost:1337/v1', key: '', enabled: true },
+];
+const NANO_OPTS = {
+  expectedInputs:  [{ type: 'text', languages: ['en'] }],
+  expectedOutputs: [{ type: 'text', languages: ['en'] }],
+};
+const NANO_MAX_HISTORY = 60;
+const SCAN_TIMEOUT_MS = 2500;
+
+/* ---------- storage helpers ---------- */
+const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { toast('⚠ Could not save — browser storage is full. Export and delete old chats.'); } };
+const clone = o => JSON.parse(JSON.stringify(o));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() :
+  'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
+const getMsgs = id => load(K.msgs(id), []);
+const setMsgs = (id, m) => save(K.msgs(id), m);
+
+/* ---------- state ---------- */
+let threads  = load(K.threads, []);              // [{id,title,createdAt,updatedAt}]
+let memory   = load(K.memory, []);               // [{id,text,createdAt,auto}]
+let settings = Object.assign({
+  systemPrompt: DEFAULT_SYSTEM, autoMemory: true, temperature: '', historyChars: 20000, ollamaCtx: 8192,
+  endpoints: clone(DEFAULT_ENDPOINTS), model: '',
+}, load(K.settings, {}));
+if (!Array.isArray(settings.endpoints)) settings.endpoints = clone(DEFAULT_ENDPOINTS);
+
+let current = null;                              // active thread id
+let available = [], selected = null, scanning = false, nanoStatus = 'missing';
+let session = null, sessionFor = null, sessionStale = false;   // Gemini Nano session
+let busy = false, abortCtl = null, lastUsage = null;
+const droppedNoted = {};
+
+/* =========================================================================
+   Backends & model discovery
+   ========================================================================= */
+const endpoint = id => settings.endpoints.find(e => e.id === id);
+const baseUrl  = e => String(e.url || '').trim().replace(/\/+$/, '');
+const authHeaders = e => e.key ? { Authorization: 'Bearer ' + e.key } : {};
+const timeoutSignal = ms => (AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined);
+const isChatModel = name => !/embed|rerank|whisper|tts|bge-|e5-/i.test(name);
+
+async function listModels(e) {
+  if (e.type === 'ollama') {
+    const r = await fetch(baseUrl(e) + '/api/tags', { signal: timeoutSignal(SCAN_TIMEOUT_MS) });
+    if (!r.ok) throw new Error(r.status);
+    const j = await r.json();
+    return (j.models || []).map(m => m.name || m.model).filter(Boolean).filter(isChatModel);
+  }
+  const r = await fetch(baseUrl(e) + '/models', { headers: authHeaders(e), signal: timeoutSignal(SCAN_TIMEOUT_MS) });
+  if (!r.ok) throw new Error(r.status);
+  const j = await r.json();
+  return (j.data || j.models || []).map(m => m.id || m.name).filter(Boolean).filter(isChatModel);
+}
+
+async function scanNano() {
+  if (!('LanguageModel' in self)) { nanoStatus = 'missing'; return []; }
+  try { nanoStatus = await LanguageModel.availability(NANO_OPTS); } catch { nanoStatus = 'unavailable'; }
+  if (nanoStatus === 'unavailable') return [];
+  return [{ key: 'nano::gemini-nano', ep: 'nano', group: 'Chrome built-in', model: 'gemini-nano',
+            label: 'Gemini Nano' + (nanoStatus === 'available' ? '' : ' (downloads on first use)') }];
+}
+
+async function scan() {
+  if (scanning) return;
+  scanning = true;
+  $('#dot').className = 'dot scan';
+  $('#modelSel').innerHTML = '<option>Looking for models…</option>';
+  $('#modelSel').disabled = true;
+  const jobs = settings.endpoints.filter(e => e.enabled !== false && e.url).map(async e => {
+    try { return (await listModels(e)).map(m => ({ key: e.id + '::' + m, ep: e.id, group: e.name, model: m, label: m })); }
+    catch { return []; }
+  });
+  jobs.push(scanNano());
+  available = (await Promise.all(jobs)).flat();
+  scanning = false;
+  selected = available.find(a => a.key === settings.model) || available[0] || null;
+  if (selected && settings.model !== selected.key) { settings.model = selected.key; save(K.settings, settings); }
+  renderModelSelect();
+  renderBanner();
+  if (!getMsgs(current).length) renderMessages();
+  if ($('#helpDlg').open) $('#helpBody').innerHTML = guideHTML();
+  return available;
+}
+
+function renderModelSelect() {
+  const sel = $('#modelSel');
+  if (!available.length) {
+    sel.innerHTML = '<option>No model found</option>'; sel.disabled = true;
+    $('#dot').className = 'dot bad'; return;
+  }
+  const groups = {};
+  for (const a of available) (groups[a.group] ||= []).push(a);
+  sel.innerHTML = Object.entries(groups).map(([g, items]) =>
+    `<optgroup label="${esc(g)}">` +
+    items.map(a => `<option value="${esc(a.key)}"${a === selected ? ' selected' : ''}>${esc(a.label)}</option>`).join('') +
+    '</optgroup>').join('');
+  sel.disabled = false;
+  $('#dot').className = 'dot ok';
+  sel.title = selected ? `${selected.group} · ${selected.model}` : '';
+}
+
+function renderBanner() {
+  if (scanning) return;
+  if (!available.length && getMsgs(current).length)
+    showBanner('⚠ No model is connected. Start Ollama, LM Studio or another backend, then press ↻ — or click <b>?</b> for help.');
+  else if (selected?.ep === 'nano' && nanoStatus !== 'available')
+    showBanner('⬇ Gemini Nano isn\'t downloaded yet. Chrome downloads it automatically (one time, a few GB) when you send your first message.');
+  else hideBanner();
+}
+
+/* ---------- setup guide (shown when nothing is found, and in the ? dialog) ---------- */
+function guideHTML() {
+  const proto = location.protocol, origin = location.origin;
+  const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(origin);
+  let ollamaAccess = '';
+  if (proto === 'file:') {
+    ollamaAccess = `<li><b>You opened this page as a file</b>, which Ollama blocks. Start the app with <code>start.bat</code> (Windows) or
+      <code>./start.sh</code> (macOS/Linux) from the download, or use the online version.</li>`;
+  } else if (!isLocal) {
+    ollamaAccess = `<li>Allow this website in Ollama (one time), then <b>quit and restart Ollama</b>:
+      <ul><li>Windows: <code>setx OLLAMA_ORIGINS "${esc(origin)}"</code></li>
+      <li>macOS: <code>launchctl setenv OLLAMA_ORIGINS "${esc(origin)}"</code></li>
+      <li>Linux: <code>sudo systemctl edit ollama</code> → add <code>Environment="OLLAMA_ORIGINS=${esc(origin)}"</code></li></ul>
+      Chrome may also ask to let this site access apps on your device — click <b>Allow</b>.</li>`;
+  }
+  const found = available.length
+    ? `<p class="small">✅ Found ${available.length} model(s): ${available.map(a => esc(a.label)).slice(0, 8).join(', ')}${available.length > 8 ? '…' : ''}</p>`
+    : '';
+  const nanoText = { available: 'ready ✅', downloadable: 'supported — downloads on first use', downloading: 'downloading…',
+                     unavailable: 'not supported on this device', missing: 'not enabled in this browser' }[nanoStatus] || nanoStatus;
+  return `
+    <div class="guide">
+      ${found}
+      <p class="lead">This app talks to an AI model running <b>on your own computer</b>. Set up any one option below, then press <b>↻ Scan again</b>.</p>
+      <div class="card"><h3>1 · Ollama <span class="tag good">easiest</span></h3><ol>
+        <li>Install it from <a href="https://ollama.com/download" target="_blank" rel="noopener">ollama.com/download</a> (Windows, macOS, Linux).</li>
+        <li>Download a model in a terminal: <code>ollama pull llama3.2</code> <span class="small">(≈2 GB — also try <code>gemma3:4b</code> or <code>qwen3:4b</code>)</span></li>
+        <li>Keep Ollama running (it starts in the background after install).</li>
+        ${ollamaAccess}</ol></div>
+      <div class="card"><h3>2 · LM Studio</h3><ol>
+        <li>Install from <a href="https://lmstudio.ai" target="_blank" rel="noopener">lmstudio.ai</a> and download a model inside the app.</li>
+        <li>Open the <b>Developer</b> tab → <b>Start Server</b> (port 1234) → turn on <b>Enable CORS</b>.</li></ol></div>
+      <div class="card"><h3>3 · llama.cpp, Jan or any OpenAI-compatible server</h3><ul>
+        <li>llama.cpp: <code>llama-server -m your-model.gguf --port 8080</code></li>
+        <li>Jan: Settings → Local API Server → Start (port 1337).</li>
+        <li>Different address, or a cloud API with a key (OpenAI, Groq, OpenRouter…)? Add it in <b>⚙ Settings → Backends</b>.</li></ul></div>
+      <div class="card"><h3>4 · Chrome's built-in Gemini Nano <span class="tag">${esc(nanoText)}</span></h3><ul>
+        <li>Desktop Chrome only, no install: open <code>chrome://flags</code>, enable <b>Prompt API for Gemini Nano</b>, relaunch Chrome.</li>
+        <li>Small and fast, but much less capable than the models above.</li></ul></div>
+    </div>`;
+}
+
+/* =========================================================================
+   Threads
+   ========================================================================= */
+function createThread() {
+  const t = { id: uid(), title: 'New chat', createdAt: Date.now(), updatedAt: Date.now() };
+  threads.unshift(t); save(K.threads, threads);
+  return t;
+}
+function thread(id) { return threads.find(t => t.id === id); }
+function touch(id) {
+  const t = thread(id); if (!t) return;
+  t.updatedAt = Date.now();
+  threads.sort((a, b) => b.updatedAt - a.updatedAt);
+  save(K.threads, threads);
+}
+function openThread(id) {
+  if (busy) { toast('Wait for the reply to finish (or press Stop) first.'); return; }
+  if (!thread(id)) return;
+  current = id;
+  dropSession(); lastUsage = null;
+  history.replaceState(null, '', '#thread=' + id);
+  renderAll();
+  $('#input').focus();
+}
+function newChat() {
+  const empty = threads.find(t => getMsgs(t.id).length === 0);   // reuse an unused empty chat
+  openThread((empty || createThread()).id);
+}
+function deleteThread(id) {
+  const t = thread(id); if (!t) return;
+  if (busy && id === current) { toast('Stop the reply first.'); return; }
+  if (!confirm(`Delete chat "${t.title}"?\nThis cannot be undone.`)) return;
+  threads = threads.filter(x => x.id !== id);
+  save(K.threads, threads);
+  localStorage.removeItem(K.msgs(id));
+  if (id === current) { current = null; dropSession(); threads.length ? openThread(threads[0].id) : newChat(); }
+  else renderSidebar();
+}
+function renameThread(id) {
+  const t = thread(id); if (!t) return;
+  const n = prompt('Rename chat', t.title);
+  if (n && n.trim()) { t.title = n.trim().slice(0, 80); save(K.threads, threads); renderSidebar(); renderHeader(); }
+}
+function makeTitle(text) {
+  const s = text.split('\n')[0].replace(/\s+/g, ' ').trim();
+  return s.length > 42 ? s.slice(0, 40) + '…' : (s || 'New chat');
+}
+
+/* =========================================================================
+   Prompt building
+   ========================================================================= */
+function systemPrompt() {
+  let s = (settings.systemPrompt || '').trim() || DEFAULT_SYSTEM;
+  s += `\n\nToday's date is ${new Date().toDateString()}.`;
+  if (memory.length) {
+    s += "\n\nThings you remember about the user from earlier conversations " +
+         "(use them when relevant; don't list them back unless asked):\n" +
+         memory.map(m => '- ' + m.text).join('\n');
+  }
+  return s;
+}
+const stripThink = s => String(s || '').replace(/<think>[\s\S]*?(<\/think>|$)/g, '').trim();
+const isChatMsg = m => (m.role === 'user' || m.role === 'assistant') && m.content;
+
+/** System prompt + as much recent history as fits in the character budget + the new message. */
+function buildMessages(prior, text) {
+  const hist = prior.filter(isChatMsg).map(m => ({ role: m.role, content: m.role === 'assistant' ? stripThink(m.content) : m.content }));
+  let budget = Math.max(2000, +settings.historyChars || 20000) - text.length;
+  const keep = [];
+  for (let i = hist.length - 1; i >= 0; i--) {
+    budget -= hist[i].content.length;
+    if (budget < 0) break;
+    keep.unshift(hist[i]);
+  }
+  while (keep.length && keep[0].role !== 'user') keep.shift();
+  return { messages: [{ role: 'system', content: systemPrompt() }, ...keep, { role: 'user', content: text }],
+           dropped: hist.length - keep.length };
+}
+
+/* =========================================================================
+   Streaming from each backend — every generator yields {content|thinking|usage}
+   ========================================================================= */
+async function* readLines(body) {
+  const reader = body.getReader(), dec = new TextDecoder();
+  let buf = '';
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) { yield buf.slice(0, i); buf = buf.slice(i + 1); }
+    }
+    if (buf) yield buf;
+  } finally { try { reader.releaseLock(); } catch {} }
+}
+
+async function request(e, path, body, signal) {
+  let res;
+  try {
+    res = await fetch(baseUrl(e) + path, {
+      method: 'POST', signal, body: JSON.stringify(body),
+      headers: { 'Content-Type': 'application/json', ...authHeaders(e) },
+    });
+  } catch (err) {
+    if (err.name === 'AbortError') throw err;
+    throw new Error(`Could not reach ${e.name} at ${baseUrl(e)}. Is it still running? If yes, it may be blocking this page (CORS) — click ? for setup help.`);
+  }
+  if (!res.ok) {
+    let msg = '';
+    try { const t = await res.text(); try { const j = JSON.parse(t); msg = j.error?.message || j.error || t; } catch { msg = t; } } catch {}
+    throw new Error(`${e.name} error ${res.status}: ${String(msg).slice(0, 300)}`);
+  }
+  return res;
+}
+
+async function* ollamaStream(e, model, messages, signal, extra = {}) {
+  const options = {};
+  if (+settings.ollamaCtx) options.num_ctx = +settings.ollamaCtx;
+  if (settings.temperature !== '' && settings.temperature != null) options.temperature = +settings.temperature;
+  const res = await request(e, '/api/chat', { model, messages, stream: true, options, ...extra }, signal);
+  for await (const line of readLines(res.body)) {
+    if (!line.trim()) continue;
+    let j; try { j = JSON.parse(line); } catch { continue; }
+    if (j.error) throw new Error(j.error);
+    if (j.message?.thinking) yield { thinking: j.message.thinking };
+    if (j.message?.content) yield { content: j.message.content };
+    if (j.done) yield { usage: { prompt: j.prompt_eval_count, completion: j.eval_count } };
+  }
+}
+
+async function* openaiStream(e, model, messages, signal) {
+  const body = { model, messages, stream: true };
+  if (settings.temperature !== '' && settings.temperature != null) body.temperature = +settings.temperature;
+  const res = await request(e, '/chat/completions', body, signal);
+  for await (const line of readLines(res.body)) {
+    const t = line.trim();
+    if (!t.startsWith('data:')) continue;
+    const data = t.slice(5).trim();
+    if (data === '[DONE]') break;
+    let j; try { j = JSON.parse(data); } catch { continue; }
+    if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
+    const d = j.choices?.[0]?.delta || {};
+    const th = d.reasoning_content ?? d.reasoning;
+    if (th) yield { thinking: th };
+    if (d.content) yield { content: d.content };
+    if (j.usage) yield { usage: { prompt: j.usage.prompt_tokens, completion: j.usage.completion_tokens } };
+  }
+}
+
+/* ---------- Gemini Nano (keeps a live session per thread) ---------- */
+function dropSession() { try { session?.destroy(); } catch {} session = null; sessionFor = null; }
+const isQuotaError = e => e && (e.name === 'QuotaExceededError' || /quota|too large|exceed|context/i.test(e.message || ''));
+
+function nanoMonitor(m) {
+  m.addEventListener('downloadprogress', ev => {
+    const p = (ev.total && ev.loaded > 1) ? ev.loaded / ev.total : ev.loaded;
+    if (p >= 1) { showBanner('✅ Gemini Nano downloaded. Preparing the model…'); setTimeout(() => { nanoStatus = 'available'; renderBanner(); }, 4000); }
+    else showBanner(`⬇ Downloading Gemini Nano… ${Math.round(p * 100)}% (one-time download)`);
+  });
+}
+async function getNanoSession(prior) {
+  if (session && sessionFor === current && !sessionStale) return session;
+  dropSession(); sessionStale = false;
+  const hist = prior.filter(isChatMsg).map(m => ({ role: m.role, content: m.content })).slice(-NANO_MAX_HISTORY);
+  let start = 0;
+  const skipToUser = () => { while (start < hist.length && hist[start].role !== 'user') start++; };
+  skipToUser();
+  for (;;) {
+    try {
+      session = await LanguageModel.create({ ...NANO_OPTS, monitor: nanoMonitor,
+        initialPrompts: [{ role: 'system', content: systemPrompt() }, ...hist.slice(start)] });
+      break;
+    } catch (e) {
+      if (isQuotaError(e) && start < hist.length) { start += 2; skipToUser(); continue; }
+      throw e;
+    }
+  }
+  sessionFor = current;
+  const dropped = prior.filter(isChatMsg).length - hist.length + start;
+  if (dropped > 0) note(`ℹ This chat is long: the model only remembers the latest messages. ${dropped} older message(s) are still saved in your history.`);
+  for (const ev of ['contextoverflow', 'quotaoverflow'])
+    session.addEventListener?.(ev, () => note('ℹ The oldest messages fell out of the model\'s short-term memory (they are still saved in your history).'));
+  return session;
+}
+async function* nanoStream(prior, text, signal) {
+  const s = await getNanoSession(prior);
+  let acc = '';
+  for await (const chunk of s.promptStreaming(text, { signal })) {
+    // newer Chrome streams deltas; older versions streamed the whole text so far
+    const delta = (acc && chunk.startsWith(acc)) ? chunk.slice(acc.length) : chunk;
+    acc += delta;
+    if (delta) yield { content: delta };
+  }
+}
+
+/** Route one chat turn to the selected backend. */
+async function* streamChat(m, prior, text, signal) {
+  if (m.ep === 'nano') { yield* nanoStream(prior, text, signal); return; }
+  const e = endpoint(m.ep);
+  if (!e) throw new Error('That backend was removed. Pick another model.');
+  const { messages, dropped } = buildMessages(prior, text);
+  if (dropped > (droppedNoted[current] || 0)) {
+    droppedNoted[current] = dropped;
+    note(`ℹ Long chat: only the most recent messages are sent to the model (${dropped} older ones are still saved here). You can raise the limit in ⚙ Settings.`);
+  }
+  yield* (e.type === 'ollama' ? ollamaStream(e, m.model, messages, signal) : openaiStream(e, m.model, messages, signal));
+}
+
+/* =========================================================================
+   Sending messages
+   ========================================================================= */
+async function send(textArg) {
+  const text = (textArg ?? $('#input').value).trim();
+  if (!text || busy) return;
+
+  if (/^\/remember\s+/i.test(text)) {
+    clearInput();
+    if (addMemory(text.replace(/^\/remember\s+/i, ''))) sessionStale = true;
+    return;
+  }
+  if (!selected) {
+    toast('No model connected yet.');
+    if (!scanning) { await scan(); if (!selected) { openHelp(); return; } }
+    else return;
+  }
+
+  const model = selected;
+  clearInput();
+  const prior = getMsgs(current);
+  setMsgs(current, [...prior, { role: 'user', content: text, ts: Date.now() }]);
+  const t = thread(current);
+  if (t.title === 'New chat') t.title = makeTitle(text);
+  touch(current);
+  renderSidebar(); renderHeader(); renderMessages(); hideBanner();
+
+  setBusy(true);
+  const el = appendAssistantBubble();
+  let content = '', thinking = '', usage = null;
+  abortCtl = new AbortController();
+  try {
+    for await (const d of streamChat(model, prior, text, abortCtl.signal)) {
+      if (d.usage) { usage = d.usage; continue; }
+      if (d.content) content += d.content;
+      if (d.thinking) thinking += d.thinking;
+      el.innerHTML = renderAssistant(content, thinking, true);
+      scrollDown();
+    }
+  } catch (e) {
+    sessionStale = true;
+    if (e.name === 'AbortError' || e.name === 'TimeoutError') { if (content) content += '\n\n_(stopped)_'; }
+    else { console.error(e); note('⚠ ' + (e.message || e.name || 'Something went wrong'), true); }
+  } finally {
+    abortCtl = null;
+    setBusy(false);
+    if (content || thinking) {
+      const msgs = getMsgs(current);
+      const msg = { role: 'assistant', content, ts: Date.now(), model: model.label };
+      if (thinking) msg.thinking = thinking;
+      msgs.push(msg);
+      setMsgs(current, msgs); touch(current);
+      el.classList.remove('cursor');
+      el.innerHTML = renderAssistant(content, thinking, false);
+      el.closest('.bubble').insertAdjacentHTML('beforeend', `<div class="meta">${metaText(msg)}</div>`);
+    } else {
+      el.closest('.msg').remove();
+    }
+    lastUsage = usage;
+    renderSidebar(); updateUsage();
+    $('#input').focus();
+  }
+  if (content && settings.autoMemory) extractMemory(model, text);
+}
+
+function setBusy(b) {
+  busy = b;
+  const btn = $('#sendBtn');
+  btn.textContent = b ? 'Stop' : 'Send';
+  btn.classList.toggle('stop', b);
+  $('#modelSel').disabled = b || !available.length;
+}
+function clearInput() { $('#input').value = ''; autoGrow(); }
+
+function updateUsage() {
+  const meter = $('#meter'), txt = $('#usageText');
+  if (selected?.ep === 'nano' && session) {
+    const used = session.contextUsage ?? session.inputUsage, max = session.contextWindow ?? session.inputQuota;
+    if (used != null && max) {
+      const pct = Math.min(100, used / max * 100);
+      meter.classList.add('show');
+      $('#meterBar').style.width = pct + '%';
+      $('#meterBar').style.background = pct > 85 ? 'var(--danger)' : 'var(--accent)';
+      txt.textContent = `${Math.round(pct)}% context`; txt.title = `${used} / ${max} tokens`;
+      return;
+    }
+  }
+  meter.classList.remove('show');
+  if (lastUsage && (lastUsage.prompt || lastUsage.completion)) {
+    const total = (lastUsage.prompt || 0) + (lastUsage.completion || 0);
+    txt.textContent = `${total.toLocaleString()} tokens`;
+    txt.title = `Last turn: ${lastUsage.prompt ?? '?'} prompt + ${lastUsage.completion ?? '?'} reply tokens`;
+  } else { txt.textContent = ''; txt.title = ''; }
+}
+
+/* =========================================================================
+   Long-term memory
+   ========================================================================= */
+const normalize = s => s.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim();
+
+function addMemory(text, { auto = false, quiet = false } = {}) {
+  text = String(text).trim().replace(/^[-•*]\s*/, '').slice(0, 300);
+  if (!text) return false;
+  if (memory.some(m => normalize(m.text) === normalize(text))) { if (!quiet) toast('Already in memory.'); return false; }
+  memory.push({ id: uid(), text, createdAt: Date.now(), auto });
+  save(K.memory, memory);
+  renderMemCount();
+  if ($('#memDlg').open) renderMemList();
+  if (!quiet) toast((auto ? '🧠 Remembered: ' : '🧠 Saved to memory: ') + text);
+  return true;
+}
+function deleteMemory(id) {
+  memory = memory.filter(m => m.id !== id);
+  save(K.memory, memory); renderMemCount(); renderMemList();
+  sessionStale = true;
+}
+
+const EXTRACT_SYSTEM =
+`You extract long-term facts about the USER from one message they wrote.
+Only extract facts the user clearly states about themselves that will stay true and be useful in future conversations:
+name, studies or job, skills, projects, goals, preferences, location, languages they speak.
+Do NOT extract: questions, requests, temporary things, facts about other people or the world, or facts already known.
+Write each fact as one short sentence starting with "User" (example: "User is learning Flask.").
+Most messages contain no such facts; then return an empty list.
+Reply with JSON only, in the form {"facts": ["..."]}.`;
+let extracting = false;
+
+async function extractMemory(m, userText) {
+  if (extracting || userText.length < 12 || userText.startsWith('/')) return;
+  extracting = true;
+  const known = memory.length ? memory.map(x => '- ' + x.text).join('\n') : '(none)';
+  const q = `Known facts:\n${known}\n\nUser message:\n"""${userText.slice(0, 2000)}"""\n\nReturn JSON like {"facts": ["User ..."]}.`;
+  let out = '', s = null;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 90000);
+  try {
+    if (m.ep === 'nano') {
+      s = await LanguageModel.create({ ...NANO_OPTS, initialPrompts: [{ role: 'system', content: EXTRACT_SYSTEM }] });
+      const schema = { type: 'object', properties: { facts: { type: 'array', items: { type: 'string' }, maxItems: 3 } }, required: ['facts'] };
+      try { out = await s.prompt(q, { responseConstraint: schema, signal: ctl.signal }); }
+      catch { out = await s.prompt(q, { signal: ctl.signal }); }
+    } else {
+      const e = endpoint(m.ep); if (!e) return;
+      const messages = [{ role: 'system', content: EXTRACT_SYSTEM }, { role: 'user', content: q }];
+      const gen = e.type === 'ollama' ? ollamaStream(e, m.model, messages, ctl.signal, { format: 'json' })
+                                      : openaiStream(e, m.model, messages, ctl.signal);
+      for await (const d of gen) if (d.content) out += d.content;
+    }
+    const json = JSON.parse((stripThink(out).match(/\{[\s\S]*\}/) || ['{}'])[0]);
+    const facts = Array.isArray(json.facts) ? json.facts : [];
+    for (const f of facts.slice(0, 3))
+      if (typeof f === 'string' && f.length > 5 && f.length < 200) addMemory(f, { auto: true });
+  } catch (e) {
+    console.warn('Auto-memory skipped:', e);
+  } finally {
+    clearTimeout(timer);
+    try { s?.destroy(); } catch {}
+    extracting = false;
+  }
+}
+
+/* =========================================================================
+   Markdown (safe: everything is HTML-escaped first)
+   ========================================================================= */
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function inline(raw) {
+  const codes = [];
+  let s = esc(raw).replace(/`([^`\n]+)`/g, (_, c) => { codes.push(c); return `\u0000${codes.length - 1}\u0000`; });
+  s = s.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
+       .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+       .replace(/(^|[^*\w])\*([^*\n]+)\*(?![*\w])/g, '$1<em>$2</em>')
+       .replace(/(^|[^\w])_([^_\n]+)_(?!\w)/g, '$1<em>$2</em>');
+  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${codes[i]}</code>`);
+}
+function renderText(src) {
+  let html = '', para = [], list = null;
+  const flushPara = () => { if (para.length) { html += '<p>' + para.map(inline).join('<br>') + '</p>'; para = []; } };
+  const flushList = () => { if (list) { html += `<${list.type}>` + list.items.map(i => `<li>${inline(i)}</li>`).join('') + `</${list.type}>`; list = null; } };
+  for (const line of src.split('\n')) {
+    let m;
+    if (!line.trim()) { flushPara(); flushList(); }
+    else if ((m = line.match(/^\s*#{1,6}\s+(.*)$/))) { flushPara(); flushList(); html += `<h3>${inline(m[1])}</h3>`; }
+    else if ((m = line.match(/^\s*[-*•]\s+(.*)$/))) { flushPara(); if (list?.type !== 'ul') { flushList(); list = { type: 'ul', items: [] }; } list.items.push(m[1]); }
+    else if ((m = line.match(/^\s*\d+[.)]\s+(.*)$/))) { flushPara(); if (list?.type !== 'ol') { flushList(); list = { type: 'ol', items: [] }; } list.items.push(m[1]); }
+    else { flushList(); para.push(line); }
+  }
+  flushPara(); flushList();
+  return html;
+}
+function md(src) {
+  return String(src).split('```').map((part, i) => {
+    if (i % 2 === 0) return renderText(part);
+    const nl = part.indexOf('\n');
+    const lang = nl >= 0 ? part.slice(0, nl).trim() : '';
+    const code = (nl >= 0 ? part.slice(nl + 1) : part).replace(/\n$/, '');
+    return `<pre><button class="copy">Copy</button><code${lang ? ` data-lang="${esc(lang)}"` : ''}>${esc(code)}</code></pre>`;
+  }).join('');
+}
+/** Assistant text with reasoning ("thinking") shown in a collapsible block. */
+function renderAssistant(content, thinking = '', streaming = false) {
+  let think = thinking || '', answer = content || '';
+  const m = answer.match(/^\s*<think>([\s\S]*?)(<\/think>|$)/);
+  if (m) { think += m[1]; answer = answer.slice(m[0].length); }
+  let html = '';
+  if (think.trim()) {
+    const still = streaming && !answer.trim();
+    html += `<details class="think"${still ? ' open' : ''}><summary>${still ? 'Thinking…' : 'Thought process'}</summary>${md(think.trim())}</details>`;
+  }
+  return html + md(answer.replace(/^\s+/, ''));
+}
+
+/* =========================================================================
+   Rendering
+   ========================================================================= */
+function fmtTime(ts) { return new Date(ts).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
+const metaText = m => (m.model ? esc(m.model) + ' · ' : '') + (m.ts ? fmtTime(m.ts) : '');
+function groupOf(ts) {
+  const now = new Date(), day = 864e5;
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  if (ts >= today) return 'Today';
+  if (ts >= today - day) return 'Yesterday';
+  if (ts >= today - 6 * day) return 'Previous 7 days';
+  if (ts >= today - 29 * day) return 'Previous 30 days';
+  return 'Older';
+}
+
+function renderSidebar() {
+  const q = $('#search').value.trim().toLowerCase();
+  const list = threads.filter(t => !q || t.title.toLowerCase().includes(q) ||
+    getMsgs(t.id).some(m => (m.content || '').toLowerCase().includes(q)));
+  let html = '', last = '';
+  for (const t of list) {
+    const g = groupOf(t.updatedAt);
+    if (g !== last) { html += `<div class="group-label">${g}</div>`; last = g; }
+    html += `<div class="thread${t.id === current ? ' active' : ''}" data-id="${t.id}" title="${esc(t.title)}">
+      <span class="t">${esc(t.title)}</span>
+      <button class="act ren" title="Rename">✎</button>
+      <button class="act del" title="Delete">🗑</button></div>`;
+  }
+  $('#threadList').innerHTML = html || `<p class="small" style="padding:10px">${q ? 'No chats match your search.' : 'No chats yet.'}</p>`;
+}
+
+function renderHeader() {
+  const t = thread(current);
+  $('#title').textContent = t ? t.title : 'New chat';
+  $('#tid').textContent = t ? 'thread: ' + t.id.slice(0, 8) : '';
+  $('#tid').dataset.full = t ? t.id : '';
+  document.title = (t && t.title !== 'New chat' ? t.title + ' · ' : '') + 'Local AI Chat';
+}
+
+function renderMessages() {
+  const box = $('#messages');
+  const msgs = getMsgs(current);
+  if (!msgs.length) {
+    if (!available.length && !scanning) {
+      box.innerHTML = `<h2 style="max-width:760px;margin:2vh auto 4px;padding:0 20px">Connect a model to start</h2>` + guideHTML() +
+        `<div style="text-align:center;margin:14px 0 30px"><button class="primary" data-action="rescan">↻ Scan again</button></div>`;
+      return;
+    }
+    box.innerHTML = `<div class="empty"><h2>What can I help with?</h2>
+      <div>Your chats stay on this computer.${selected ? ` Using <b>${esc(selected.label)}</b> via ${esc(selected.group)}.` : ''}</div>
+      <div class="suggest">
+        <button data-q="Explain Python decorators with a simple example">Explain Python decorators</button>
+        <button data-q="Write a Flask route that returns JSON">Flask route that returns JSON</button>
+        <button data-q="Give me a 5-day plan to learn SQL basics">5-day SQL plan</button>
+        <button data-q="/remember ">🧠 Tell it about yourself</button>
+      </div></div>`;
+    return;
+  }
+  box.innerHTML = msgs.map(m => {
+    const user = m.role === 'user';
+    return `<div class="msg ${user ? 'user' : 'assistant'}"><div class="avatar">${user ? '🧑' : '🤖'}</div>
+      <div class="bubble"><div class="content">${user ? esc(m.content) : renderAssistant(m.content, m.thinking)}</div>
+      <div class="meta">${metaText(m)}</div></div></div>`;
+  }).join('');
+  scrollDown();
+}
+
+function appendAssistantBubble() {
+  const w = document.createElement('div');
+  w.className = 'msg assistant';
+  w.innerHTML = '<div class="avatar">🤖</div><div class="bubble"><div class="content cursor"></div></div>';
+  $('#messages').append(w); scrollDown();
+  return w.querySelector('.content');
+}
+function note(text, err = false) {
+  const d = document.createElement('div');
+  d.className = 'note' + (err ? ' err' : '');
+  d.textContent = text;
+  $('#messages').append(d); scrollDown();
+}
+function scrollDown() { const b = $('#messages'); b.scrollTop = b.scrollHeight; }
+function renderMemCount() { $('#memCount').textContent = memory.length ? `(${memory.length})` : ''; }
+function renderMemList() {
+  $('#memList').innerHTML = memory.length
+    ? memory.map(m => `<div class="mem-item"><span class="txt">${esc(m.text)}</span>
+        <span class="tag">${m.auto ? 'auto' : 'manual'}</span>
+        <button class="icon" data-mem="${m.id}" title="Forget this">✕</button></div>`).join('')
+    : '<p class="small">Nothing remembered yet. Add a fact below, or just chat — auto-memory picks up things you say about yourself.</p>';
+}
+function renderAll() { renderSidebar(); renderHeader(); renderMessages(); renderBanner(); updateUsage(); }
+
+let toastTimer;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3200); }
+function showBanner(html) { const b = $('#banner'); b.innerHTML = html; b.classList.add('show'); }
+function hideBanner() { $('#banner').classList.remove('show'); }
+function autoGrow() { const i = $('#input'); i.style.height = 'auto'; i.style.height = Math.min(i.scrollHeight, 200) + 'px'; }
+function openHelp() { $('#helpBody').innerHTML = guideHTML(); if (!$('#helpDlg').open) $('#helpDlg').showModal(); }
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); }
+  catch { const ta = document.createElement('textarea'); ta.value = text; document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+}
+
+/* =========================================================================
+   Settings: backends editor
+   ========================================================================= */
+function epRowHTML(e) {
+  return `<div class="ep-row" data-id="${esc(e.id)}">
+    <input type="checkbox" class="ep-on" title="Scan this backend" ${e.enabled !== false ? 'checked' : ''}>
+    <input class="field ep-name" value="${esc(e.name)}" placeholder="Name">
+    <select class="field ep-type">
+      <option value="ollama"${e.type === 'ollama' ? ' selected' : ''}>Ollama API</option>
+      <option value="openai"${e.type !== 'ollama' ? ' selected' : ''}>OpenAI-compatible</option>
+    </select>
+    <button class="icon ep-del" title="Remove">✕</button>
+    <span></span><input class="field ep-url" value="${esc(e.url)}" placeholder="http://localhost:1234/v1"><span></span>
+    <span></span><input class="field ep-key" type="password" value="${esc(e.key || '')}" placeholder="API key (optional — only for cloud or secured servers)" autocomplete="off"><span></span>
+  </div>`;
+}
+function renderEpList(list) { $('#epList').innerHTML = list.map(epRowHTML).join(''); }
+function readEpList() {
+  return [...document.querySelectorAll('#epList .ep-row')].map(r => ({
+    id: r.dataset.id,
+    name: r.querySelector('.ep-name').value.trim() || 'Backend',
+    type: r.querySelector('.ep-type').value,
+    url: r.querySelector('.ep-url').value.trim(),
+    key: r.querySelector('.ep-key').value.trim(),
+    enabled: r.querySelector('.ep-on').checked,
+  })).filter(e => e.url);
+}
+
+/* =========================================================================
+   Export / import / wipe
+   ========================================================================= */
+function exportAll() {
+  const { endpoints, ...safeSettings } = settings;   // API keys are never exported
+  const data = { app: 'local-ai-chat', version: 2, exportedAt: new Date().toISOString(), settings: safeSettings, memory,
+    threads: threads.map(t => ({ ...t, messages: getMsgs(t.id) })) };
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  a.download = `local-ai-chat-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast(`Exported ${threads.length} chat(s) and ${memory.length} memory item(s).`);
+}
+async function importAll(file) {
+  if (busy) { toast('Stop the reply first.'); return; }
+  try {
+    const d = JSON.parse(await file.text());
+    if (!Array.isArray(d.threads)) throw new Error('This is not a Local AI Chat backup file.');
+    if (!confirm(`Import ${d.threads.length} chat(s) and ${(d.memory || []).length} memory item(s)?\nChats with the same thread ID will be replaced.`)) return;
+    for (const t of d.threads) {
+      if (!t || !t.id) continue;
+      const { messages = [], ...meta } = t;
+      threads = threads.filter(x => x.id !== t.id);
+      threads.push({ title: 'Imported chat', createdAt: Date.now(), updatedAt: Date.now(), ...meta });
+      setMsgs(t.id, Array.isArray(messages) ? messages : []);
+    }
+    threads.sort((a, b) => b.updatedAt - a.updatedAt);
+    save(K.threads, threads);
+    for (const m of d.memory || []) if (m && m.text) addMemory(m.text, { auto: !!m.auto, quiet: true });
+    if (d.settings) for (const k of ['systemPrompt', 'autoMemory', 'temperature', 'historyChars', 'ollamaCtx'])
+      if (k in d.settings) settings[k] = d.settings[k];
+    save(K.settings, settings);
+    dropSession(); renderAll(); renderMemCount();
+    toast('Import complete ✓');
+  } catch (e) { alert('Import failed: ' + e.message); }
+}
+function wipeAll() {
+  if (!confirm('Delete ALL chats and ALL memory from this browser?\nTip: use Export first if you want a backup.')) return;
+  Object.keys(localStorage).filter(k => k.startsWith('lac.') && k !== K.settings).forEach(k => localStorage.removeItem(k));
+  threads = []; memory = []; current = null; dropSession();
+  renderMemCount(); $('#setDlg').close(); newChat();
+  toast('All chats and memory deleted.');
+}
+
+/* =========================================================================
+   Events
+   ========================================================================= */
+$('#newBtn').onclick = () => newChat();
+$('#search').oninput = renderSidebar;
+$('#sendBtn').onclick = () => busy ? abortCtl?.abort() : send();
+$('#input').addEventListener('input', autoGrow);
+$('#input').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!busy) send(); }
+});
+$('#modelSel').onchange = e => {
+  selected = available.find(a => a.key === e.target.value) || null;
+  settings.model = selected?.key || ''; save(K.settings, settings);
+  dropSession(); lastUsage = null; updateUsage(); renderBanner(); renderModelSelect();
+  if (!getMsgs(current).length) renderMessages();
+};
+$('#rescanBtn').onclick = async () => { const n = (await scan())?.length ?? 0; toast(n ? `Found ${n} model(s).` : 'No models found — click ? for setup help.'); };
+$('#helpBtn').onclick = openHelp;
+document.addEventListener('click', async e => {
+  if (e.target.closest('[data-action="rescan"]')) {
+    const n = (await scan())?.length ?? 0;
+    toast(n ? `Found ${n} model(s).` : 'Still no models found.');
+    if (n && $('#helpDlg').open) $('#helpDlg').close();
+  }
+});
+// started a backend in another window? scan again when the user comes back
+window.addEventListener('focus', () => { if (!available.length && !scanning && !busy) scan(); });
+
+$('#threadList').addEventListener('click', e => {
+  const row = e.target.closest('.thread'); if (!row) return;
+  const id = row.dataset.id;
+  if (e.target.closest('.del')) deleteThread(id);
+  else if (e.target.closest('.ren')) renameThread(id);
+  else if (id !== current) openThread(id);
+});
+$('#threadList').addEventListener('dblclick', e => { const row = e.target.closest('.thread'); if (row) renameThread(row.dataset.id); });
+$('#title').addEventListener('dblclick', () => current && renameThread(current));
+$('#tid').onclick = async () => { if ($('#tid').dataset.full) { await copyText($('#tid').dataset.full); toast('Thread ID copied: ' + $('#tid').dataset.full); } };
+
+$('#messages').addEventListener('click', async e => {
+  const copy = e.target.closest('.copy');
+  if (copy) { await copyText(copy.parentElement.querySelector('code').textContent); copy.textContent = 'Copied!'; setTimeout(() => copy.textContent = 'Copy', 1200); return; }
+  const sug = e.target.closest('[data-q]');
+  if (sug) {
+    const q = sug.dataset.q;
+    if (q.endsWith(' ')) { $('#input').value = q; $('#input').focus(); autoGrow(); }
+    else send(q);
+  }
+});
+
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
+
+// memory dialog
+$('#memBtn').onclick = () => { renderMemList(); $('#memDlg').showModal(); $('#memInput').focus(); };
+$('#memAdd').onclick = () => { if (addMemory($('#memInput').value)) { $('#memInput').value = ''; sessionStale = true; } };
+$('#memInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('#memAdd').click(); });
+$('#memList').addEventListener('click', e => { const b = e.target.closest('[data-mem]'); if (b) deleteMemory(b.dataset.mem); });
+$('#memClear').onclick = () => {
+  if (!memory.length || !confirm('Forget everything in long-term memory?')) return;
+  memory = []; save(K.memory, memory); renderMemCount(); renderMemList(); sessionStale = true;
+};
+
+// settings dialog
+$('#setBtn').onclick = () => {
+  $('#sysPrompt').value = settings.systemPrompt;
+  $('#autoMem').checked = settings.autoMemory;
+  $('#temp').value = settings.temperature ?? '';
+  $('#histChars').value = settings.historyChars;
+  $('#ollamaCtx').value = settings.ollamaCtx;
+  renderEpList(settings.endpoints);
+  $('#setDlg').showModal();
+};
+$('#sysReset').onclick = () => { $('#sysPrompt').value = DEFAULT_SYSTEM; };
+$('#epAdd').onclick = () => {
+  const list = readEpList();
+  list.push({ id: uid(), name: 'My server', type: 'openai', url: 'http://localhost:8000/v1', key: '', enabled: true });
+  renderEpList(list);
+  $('#epList .ep-row:last-child .ep-url').focus();
+};
+$('#epReset').onclick = () => renderEpList(clone(DEFAULT_ENDPOINTS));
+$('#epList').addEventListener('click', e => { if (e.target.closest('.ep-del')) e.target.closest('.ep-row').remove(); });
+$('#setSave').onclick = () => {
+  settings.systemPrompt = $('#sysPrompt').value.trim() || DEFAULT_SYSTEM;
+  settings.autoMemory = $('#autoMem').checked;
+  settings.temperature = $('#temp').value === '' ? '' : +$('#temp').value;
+  settings.historyChars = Math.max(2000, +$('#histChars').value || 20000);
+  settings.ollamaCtx = Math.max(1024, +$('#ollamaCtx').value || 8192);
+  settings.endpoints = readEpList();
+  save(K.settings, settings); sessionStale = true;
+  $('#setDlg').close(); toast('Settings saved — scanning for models…');
+  scan();
+};
+$('#wipeBtn').onclick = wipeAll;
+
+// export / import
+$('#expBtn').onclick = exportAll;
+$('#impBtn').onclick = () => $('#impFile').click();
+$('#impFile').onchange = e => { const f = e.target.files[0]; if (f) importAll(f); e.target.value = ''; };
+
+// open a thread from the URL (#thread=<id>)
+window.addEventListener('hashchange', () => {
+  const m = location.hash.match(/thread=([\w-]+)/);
+  if (m && m[1] !== current && thread(m[1])) openThread(m[1]);
+});
+
+/* ---------- start ---------- */
+(function init() {
+  renderMemCount();
+  scanning = true;          // show "looking for models" instead of the setup guide on first paint
+  const m = location.hash.match(/thread=([\w-]+)/);
+  if (m && thread(m[1])) openThread(m[1]);
+  else if (threads.length) openThread(threads[0].id);
+  else newChat();
+  scanning = false;
+  scan();
+})();
+</script>
+</body>
+</html>

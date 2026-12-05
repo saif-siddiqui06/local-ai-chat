@@ -1,0 +1,9 @@
+# Chat backups exported from the app (they contain your conversations)
+local-ai-chat-backup-*.json
+
+# OS / editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
