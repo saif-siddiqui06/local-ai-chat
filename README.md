@@ -1,133 +1,420 @@
+<div align="center">
+
 # 🤖 Local AI Chat
 
-**Chat with an AI that runs entirely on your own laptop, with no internet, no account and no install.**
+**A private AI chat app that runs entirely on your own computer, offline, free, and without installing anything.**
 
-Open the app in your browser, download a model once from the built-in **📦 Models** section, and from then on everything runs offline on your computer. Nothing you type ever leaves your device.
-
-Already use **Ollama, LM Studio, llama.cpp or Jan**? The app finds those automatically too.
-
-**[▶ Try it online](https://saif-siddiqui06.github.io/local-ai-chat/)** · **[⬇ Download ZIP (for offline use)](https://github.com/saif-siddiqui06/local-ai-chat/archive/refs/heads/main.zip)** · [MIT License](LICENSE)
+[![Live demo](https://img.shields.io/badge/Live_demo-open_in_browser-5b7cf0)](https://saif-siddiqui06.github.io/local-ai-chat/)
+[![Download](https://img.shields.io/badge/Download-ZIP-2ea043)](https://github.com/saif-siddiqui06/local-ai-chat/archive/refs/heads/main.zip)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+![No install](https://img.shields.io/badge/install-none-brightgreen)
+![Works offline](https://img.shields.io/badge/works-offline-blue)
 
 ![Local AI Chat screenshot](docs/screenshot.png)
 
+</div>
+
+## Table of contents
+
+- [About the project](#about-the-project)
+- [Features](#features)
+- [Quick start (2 minutes)](#quick-start-2-minutes)
+- [Requirements](#requirements)
+- [User guide](#user-guide)
+  - [The screen at a glance](#the-screen-at-a-glance)
+  - [Downloading and managing models](#downloading-and-managing-models)
+  - [Chatting](#chatting)
+  - [Threads (separate chats)](#threads-separate-chats)
+  - [Long-term memory](#long-term-memory)
+  - [Where your chats are saved](#where-your-chats-are-saved)
+  - [Automatic backup to a folder](#automatic-backup-to-a-folder)
+  - [Export and import](#export-and-import)
+  - [Settings](#settings)
+- [Choosing a model](#choosing-a-model)
+- [Using Ollama, LM Studio and other AI apps](#using-ollama-lm-studio-and-other-ai-apps)
+- [Privacy](#privacy)
+- [FAQ](#faq)
+- [Troubleshooting](#troubleshooting)
+- [For developers](#for-developers)
+- [Roadmap](#roadmap)
+- [Contributing](#contributing)
+- [Credits and license](#credits-and-license)
+
 ---
 
-## Get started in 3 steps
+## About the project
 
-1. **[Download the ZIP](https://github.com/saif-siddiqui06/local-ai-chat/archive/refs/heads/main.zip)** and extract it anywhere.
-2. **Open `index.html`** in **Chrome or Edge**: just double-click it.
-3. Click **⬇ Download Llama 3.2 1B** (about 0.7 GB, one time) and start chatting.
+Most AI chat apps send everything you type to a company's servers. That needs an internet connection, often an account or a subscription, and it means trusting someone else with your conversations.
 
-That's it. Next time you open `index.html`, the model is already there, **even with Wi-Fi turned off**.
+**Local AI Chat takes a different approach: the AI model runs on your own computer.**
 
-![The Models section: download a model once, then chat offline](docs/models.png)
+1. You open the app in your web browser (Chrome or Edge).
+2. You download a model once, from inside the app.
+3. From then on you can chat with **no internet at all**. Your messages never leave your computer.
 
-> **Requirements:** Chrome or Edge 113+ on a laptop or desktop with a graphics chip that supports WebGPU. Almost every computer from the last ~6 years qualifies, including Intel, AMD, NVIDIA and Apple Silicon. About 1–3 GB of free disk space per model.
+There's nothing to install and no account to create. The whole app is a single web page you can download, keep in a folder, and open whenever you like, even on a plane or somewhere without Wi-Fi.
+
+**Who is it for?**
+
+- **Students and learners** who want a free AI helper that works anywhere.
+- **Privacy-minded people** who don't want their conversations stored on someone else's servers.
+- **Developers** who already run local models (Ollama, LM Studio, llama.cpp, Jan) and want a clean, lightweight chat interface for them.
+
+**How is that possible?** Modern browsers can use your computer's graphics chip through a technology called **WebGPU**. The app uses the open-source [WebLLM](https://github.com/mlc-ai/web-llm) engine to run compact AI models (Llama, Qwen, Gemma, Phi and others) directly inside the browser tab.
+
+---
 
 ## Features
 
-- **📦 Built-in model downloads.** Pick from a curated list (Llama 3.2, Qwen 2.5/3, Gemma 3, Phi 3.5, SmolLM2…) or 100+ more. You see download progress and storage used, and can delete a model with one click. Models run on your GPU with [WebLLM](https://github.com/mlc-ai/web-llm) and WebGPU.
-- **✈ Works offline.** After a model is downloaded, the app needs no internet at all.
-- **🔌 Also connects to local AI apps.** It automatically detects Ollama, LM Studio, llama.cpp, Jan, any OpenAI-compatible server, and Chrome's built-in Gemini Nano. You can download and delete Ollama models from the same Models section.
-- **🧵 Threads.** Separate conversations, each with its own ID. Rename, delete, search, and link to a chat with `#thread=<id>`.
-- **🧠 Long-term memory.** Facts about you ("I'm learning Flask") are remembered across all threads, either picked up automatically or saved with `/remember …`. You can view and delete everything in memory.
-- **💬 Chat history.** Saved automatically on your computer and still there after closing the tab, restarting or going offline. Long chats are trimmed automatically to fit the model.
-- **📁 Automatic backup to a folder.** Pick a folder once (e.g. *Documents*), and all chats and memory are saved to `local-ai-chat-backup.json` there after every message. No cloud, and it survives even clearing browser data. Restore with one click. *(Chrome / Edge)*
-- **🙋 The AI knows the app.** It's told how the app stores and backs up your chats, so it answers questions about the app correctly instead of guessing.
-- **✨ A good chat experience.** Replies stream in as they're written. It renders Markdown, code blocks have a copy button, there's a Stop button, and reasoning models show their "thinking" in a collapsible block.
-- **💾 Backup.** Export and import all chats and memory as one JSON file.
-- **No build step.** Plain HTML and JavaScript you can read and change.
+| | |
+|---|---|
+| 📦 **Download models in the app** | Pick from a curated list or 100+ models, with progress, storage usage and one-click delete. |
+| ✈️ **Works offline** | After the one-time download, no internet is needed. |
+| 🔒 **Private** | No accounts, no servers, no tracking. Everything stays on your computer. |
+| 🧵 **Threads** | Keep separate conversations, each with its own ID. Rename, delete and search them. |
+| 🧠 **Long-term memory** | The AI remembers facts about you ("I'm learning Python") across all chats. |
+| 💬 **Saved chat history** | Chats are kept after closing the tab, restarting the computer or going offline. |
+| 📁 **Automatic backup** | Optionally saves all chats to a file in a folder you choose, after every message. |
+| 🔌 **Connects to local AI apps** | Automatically detects Ollama, LM Studio, llama.cpp, Jan, any OpenAI-compatible server, and Chrome's built-in Gemini Nano. |
+| ✨ **Nice to use** | Answers stream in as they're written. Markdown and code blocks with a copy button, a Stop button, and a collapsible "thinking" view for reasoning models. |
+| 💾 **Export / import** | Move all chats and memory between browsers or computers with one file. |
+| 🪶 **Lightweight** | One HTML file plus the engine. No build step, no frameworks, easy to read and modify. |
 
-## Which model should I pick?
+---
 
-| Model | Download | Good for |
+## Quick start (2 minutes)
+
+### Option A: download and use offline (recommended)
+
+1. **[Download the ZIP](https://github.com/saif-siddiqui06/local-ai-chat/archive/refs/heads/main.zip)** and extract (unzip) it to any folder, for example *Documents*.
+2. Open the extracted folder and **double-click `index.html`**. It opens in your browser. If it opens in a different browser, right-click → *Open with* → **Google Chrome** or **Microsoft Edge**.
+3. On the welcome screen, click **⬇ Download Llama 3.2 1B**. It's about 0.7 GB and downloads only once.
+4. When it says the model is ready, type a message and press **Enter**. 🎉
+
+Next time, just double-click `index.html` again. Your model and chats are already there, **with or without internet**.
+
+> 💡 **Tip:** bookmark the page (Ctrl+D) so you can reopen it quickly.
+
+### Option B: use it online
+
+Open **https://saif-siddiqui06.github.io/local-ai-chat/** and follow steps 3–4 above. The page loads from GitHub, but the AI still runs on **your** computer. To use it with no internet at all, use Option A.
+
+![The Models section: download a model once, then chat offline](docs/models.png)
+
+---
+
+## Requirements
+
+| What | Needed |
+|---|---|
+| **Browser** | **Google Chrome** or **Microsoft Edge**, version 113 or newer, on a laptop or desktop. |
+| **Graphics** | A graphics chip with WebGPU support. Almost every computer from the last ~6 years has one: Intel Iris/UHD, AMD Radeon, NVIDIA GeForce, Apple M1/M2/M3/M4. |
+| **Memory** | Small models need about 1 GB of graphics memory; larger ones need 2–4 GB. The app shows the requirement for each model. |
+| **Disk space** | 0.3–2.2 GB per downloaded model. |
+| **Internet** | Only to download a model the first time. |
+
+Firefox and Safari have limited WebGPU support so far. On those browsers the app tells you, and you can still use it with [Ollama](#using-ollama-lm-studio-and-other-ai-apps).
+
+---
+
+## User guide
+
+### The screen at a glance
+
+The **sidebar** on the left holds your chats and tools. The **top bar** shows the current chat and model. You type at the **bottom**.
+
+| Part | What it does |
+|---|---|
+| **＋ New chat** | Starts a new, separate conversation (a *thread*). |
+| **Search chats** | Finds chats by title or by anything said in them. |
+| **Chat list** | Your saved chats, grouped by date. Hover over one to rename ✎ or delete 🗑 it. |
+| **💾 Backup status** | Shows whether automatic folder backup is on. Click it to set it up. |
+| **📦 Models** | Download, use and delete models. |
+| **🧠 Memory** | See and edit what the AI remembers about you. |
+| **⚙ Settings** | Behaviour, backup, connected apps and data. |
+| **⬇ Export / ⬆ Import** | Save all chats to a file, or load them back. |
+| **thread: …** | The current chat's ID. Click to copy it. |
+| **Model menu ▾** | Switch between your downloaded models and any detected AI apps. |
+| **↻** | Look for models again, for example after starting Ollama. |
+| **?** | Setup help. |
+
+### Downloading and managing models
+
+1. Click **📦 Models** in the sidebar.
+2. The green line at the top confirms your browser can run models offline.
+3. Click **⬇ Download** next to a model. A progress bar shows the download. You can keep using the app meanwhile.
+4. When it finishes, the model is marked **✓ On this computer** and is selected automatically.
+
+In the same window you can:
+
+- Click **Use** to switch to a downloaded model.
+- Click **🗑** to delete a model and free disk space. You can download it again any time.
+- Tick **Show all available models** to see 100+ more models.
+- Check **Browser storage used** at the bottom.
+
+If a download is interrupted, click **Download** again. Parts that already finished are kept.
+
+### Chatting
+
+- Type in the box at the bottom and press **Enter** to send. Press **Shift + Enter** for a new line.
+- Answers appear word by word. Click **Stop** to end an answer early.
+- Code blocks have a **Copy** button.
+- Some models ("Thinking" models such as Qwen 3) show their reasoning in a collapsible **Thought process** section above the answer.
+- Each answer shows which model wrote it and when.
+- The first message after opening the app can take a few extra seconds while the model loads into memory.
+
+### Threads (separate chats)
+
+Every conversation is a **thread** with its own history and a unique ID.
+
+- **＋ New chat** starts a fresh thread. The model doesn't see other threads' messages.
+- **Rename:** double-click the chat in the sidebar, or the title at the top.
+- **Delete:** hover over a chat in the sidebar and click 🗑.
+- **Link to a chat:** the address bar ends with `#thread=<id>`. Opening that link reopens the same chat.
+
+### Long-term memory
+
+Memory is a short list of facts about **you** that the AI sees in **every** chat, so you don't have to repeat yourself.
+
+- **Automatic:** when you mention something about yourself ("I'm a student learning Flask"), the AI may save it. A small popup shows *🧠 Remembered: …*.
+- **Manual:** type `/remember I prefer short answers` in any chat, or add it in the **🧠 Memory** window.
+- **Edit:** open **🧠 Memory** to delete any fact, or click **Clear all**.
+- To stop automatic memory, untick **Auto-memory** in **⚙ Settings**.
+
+### Where your chats are saved
+
+Your chats, memory and settings are **saved automatically on your computer** inside the browser. There's no cloud and no account.
+
+| If you… | Your chats |
+|---|---|
+| Close the tab and open the app again | ✅ Still there |
+| Close the browser or restart the computer | ✅ Still there |
+| Turn off Wi-Fi | ✅ Still there, and the app keeps working |
+| Clear the browser's "cookies and site data" | ❌ Deleted, unless you use [folder backup](#automatic-backup-to-a-folder) |
+| Use an Incognito / private window | ❌ Deleted when the window closes |
+
+> ⚠️ Each browser, and each way of opening the app, keeps its own separate chats and models. That means the downloaded `index.html`, the online version, Chrome and Edge are all separate. Always open the app the same way, or use [Export / Import](#export-and-import) to move chats.
+
+### Automatic backup to a folder
+
+For an extra copy of your chats as a real file on your disk:
+
+1. Open **⚙ Settings → Backup to a folder**.
+2. Click **📁 Choose backup folder…** and pick a folder, for example *Documents*.
+3. Click **Allow** when the browser asks for permission.
+
+From now on, after every message the app saves everything to **`local-ai-chat-backup.json`** in that folder. The sidebar shows *💾 Backed up to "Documents" · 10:42*.
+
+- **Restore:** *Settings → Restore chats from this folder*. If you ever clear your browser data, choose the same folder again and the app offers to restore your chats.
+- **After restarting the browser**, it may need your permission again. The sidebar will say **⚠ Backup paused — click to resume**. Click it and choose **Allow on every visit** so it doesn't ask again.
+- The app never silently replaces a backup that has chats with an empty one.
+- Folder backup works in Chrome and Edge. In other browsers, use Export instead.
+
+### Export and import
+
+- **⬇ Export** downloads a file `local-ai-chat-backup-YYYY-MM-DD.json` with all your chats, memory and settings. API keys are never included.
+- **⬆ Import** loads such a file. Chats with the same thread ID are replaced; everything else is kept.
+
+Use these to move your chats to another computer or browser, or to keep extra backups.
+
+### Settings
+
+| Setting | What it does |
+|---|---|
+| **System prompt** | Instructions for how the AI should behave, e.g. "Always answer in simple English". **Reset to default** restores the original. |
+| **Auto-memory** | Lets the AI save facts about you automatically. |
+| **Temperature** | Leave blank for the model's default. Lower (0.2) means more focused, higher (1.0) means more creative. |
+| **History sent per message** | How much of the conversation is sent to the model each time (default 20,000 characters). In-browser models automatically use less, to fit their memory. |
+| **Ollama context window** | How much text Ollama models can consider at once (default 8192 tokens). |
+| **Backup to a folder** | See [above](#automatic-backup-to-a-folder). |
+| **Backends** | The AI apps the app looks for. Add, edit or turn them off. See [below](#using-ollama-lm-studio-and-other-ai-apps). |
+| **Delete all chats & memory** | Removes all chats and memory from this browser. Downloaded models are kept. |
+
+---
+
+## Choosing a model
+
+| Model | Download | Best for |
 |---|---|---|
-| **Llama 3.2 1B** ⭐ | ≈0.7 GB | Best starting point: fast, decent answers |
-| Qwen 2.5 0.5B / SmolLM2 360M | ≈0.3 GB | Older or low-memory computers |
-| Qwen 2.5 Coder 1.5B | ≈0.9 GB | Programming questions |
-| Qwen 3 1.7B | ≈1.0 GB | Shows step-by-step reasoning |
-| Llama 3.2 3B / Qwen 2.5 3B | ≈1.8 GB | Better quality, needs a stronger GPU |
-| Phi 3.5 mini | ≈2.2 GB | Best quality in the list, needs a good GPU |
+| **Llama 3.2 1B** ⭐ recommended | ≈0.7 GB | The best place to start: fast, with good everyday answers |
+| Qwen 2.5 0.5B | ≈0.3 GB | Older or low-memory computers |
+| SmolLM2 360M | ≈0.3 GB | Very old computers; basic answers only |
+| Gemma 3 1B | ≈0.7 GB | Writing and wording |
+| Qwen 2.5 1.5B | ≈0.9 GB | Better reasoning, many languages |
+| Qwen 2.5 Coder 1.5B | ≈0.9 GB | Programming help |
+| Qwen 3 1.7B | ≈1.0 GB | Shows its step-by-step thinking |
+| Llama 3.2 3B / Qwen 2.5 3B | ≈1.8 GB | Noticeably smarter; needs a decent graphics chip |
+| Phi 3.5 mini | ≈2.2 GB | Best quality in the list; needs a good graphics chip |
 
-Small models are fast and private but less knowledgeable than ChatGPT-class models. For bigger models (7B+), use [Ollama](https://ollama.com) (see below).
+**Good to know:**
 
-## Other ways to run models (optional)
+- Bigger models give better answers but are slower and need more memory. If replies are slow or you see a memory error, pick a smaller one.
+- These compact models are impressive but **not as knowledgeable as ChatGPT, Claude or Gemini**. They can make mistakes, so double-check important facts.
+- For much larger models (7B parameters and up) on a powerful computer, use [Ollama](#using-ollama-lm-studio-and-other-ai-apps).
 
-The app scans these on startup and lists their models in the dropdown:
+---
 
-| App | Setup | Default address |
+## Using Ollama, LM Studio and other AI apps
+
+This part is optional. If you already run AI models with another app, Local AI Chat finds them automatically and lists them in the model menu.
+
+| App | How to set it up | Address the app checks |
 |---|---|---|
-| **[Ollama](https://ollama.com/download)** | Install, then download models from **📦 Models** or with `ollama pull llama3.2` | `http://localhost:11434` |
-| **[LM Studio](https://lmstudio.ai)** | Developer tab → **Start Server** → turn on **Enable CORS** | `http://localhost:1234/v1` |
+| **[Ollama](https://ollama.com/download)** | Install it. Download models from **📦 Models → Ollama models**, or run `ollama pull llama3.2` | `http://localhost:11434` |
+| **[LM Studio](https://lmstudio.ai)** | Download a model → **Developer** tab → **Start Server** → turn on **Enable CORS** | `http://localhost:1234/v1` |
 | **[llama.cpp](https://github.com/ggml-org/llama.cpp)** | `llama-server -m model.gguf --port 8080` | `http://localhost:8080/v1` |
 | **[Jan](https://jan.ai)** | Settings → **Local API Server** → Start | `http://localhost:1337/v1` |
-| **Chrome Gemini Nano** | `chrome://flags` → enable **Prompt API for Gemini Nano** → relaunch | built into Chrome |
-| **Anything else** | **⚙ Settings → Backends** → add any OpenAI-compatible URL (API keys supported) | — |
+| **Chrome Gemini Nano** | Open `chrome://flags` → enable **Prompt API for Gemini Nano** → relaunch Chrome | built into Chrome |
+| **Any other server** | **⚙ Settings → Backends → ＋ Add backend**. It works with any OpenAI-compatible URL (vLLM, LocalAI, OpenRouter, Groq, OpenAI…) and supports API keys | — |
 
-**Using Ollama?** Ollama refuses requests from pages opened as a file. Start the app with **`start.bat`** (Windows) or **`./start.sh`** (macOS/Linux) instead. These open it at `http://localhost:8765` using Python, and work offline too.
+After starting one of these apps, click **↻** next to the model menu.
 
-To use Ollama with the online version, allow the site once and then restart Ollama:
+### Ollama needs one extra step
 
-| OS | Command |
-|---|---|
-| Windows | `setx OLLAMA_ORIGINS "https://saif-siddiqui06.github.io"` |
-| macOS | `launchctl setenv OLLAMA_ORIGINS "https://saif-siddiqui06.github.io"` |
-| Linux | `sudo systemctl edit ollama` → `Environment="OLLAMA_ORIGINS=https://saif-siddiqui06.github.io"` → restart |
+For security, Ollama only accepts requests from pages it trusts. Pick **one** of these:
 
-## How it works
+- **Easiest:** start the app with the included script instead of double-clicking `index.html`. It needs [Python 3](https://www.python.org/downloads/) and opens the app at `http://localhost:8765`, which Ollama trusts.
+  - **Windows:** double-click **`start.bat`**.
+  - **macOS / Linux:** open a terminal in the folder and run **`./start.sh`**.
+- **Online version:** allow the website once, then quit and restart Ollama:
 
-```
-┌──────────────────────── your browser ────────────────────────┐
-│ index.html — threads, memory, history (localStorage)         │
-│      │                                                       │
-│      ├─► WebLLM + WebGPU ─► model saved in browser storage   │  ← offline
-│      ├─► Chrome Gemini Nano (built in)                       │  ← offline
-│      └─► http://localhost ─► Ollama / LM Studio / llama.cpp  │  ← offline, separate app
-└──────────────────────────────────────────────────────────────┘
-```
+  | OS | Command |
+  |---|---|
+  | Windows | `setx OLLAMA_ORIGINS "https://saif-siddiqui06.github.io"` |
+  | macOS | `launchctl setenv OLLAMA_ORIGINS "https://saif-siddiqui06.github.io"` |
+  | Linux | `sudo systemctl edit ollama` → add `Environment="OLLAMA_ORIGINS=https://saif-siddiqui06.github.io"` → `sudo systemctl restart ollama` |
 
-- Each message sends the system prompt, your long-term memory, as much recent history as fits the model's context window, and your new message.
-- In-browser models are stored in the browser's own storage: IndexedDB when you open the file, the Cache API on a website. The app asks the browser to keep them permanently, so they aren't cleaned up automatically.
-- **Where are my chats?** They're saved automatically in the browser's local storage on your computer, and stay there after closing the tab or browser, restarting or going offline. They're only removed if you clear the browser's site data or use an incognito window. For a copy on disk, turn on **⚙ Settings → Backup to a folder**. After Chrome restarts, it may ask you once to allow writing to the folder again; click **Backup paused → resume** in the sidebar.
-- **Your data belongs to the browser and the address you used.** The downloaded `index.html`, `localhost:8765` and the online version each keep their own chats and models. Use **Export / Import** to move chats between them.
+  Chrome may also ask whether the site can **access apps on your device**. Click **Allow**.
+
+---
 
 ## Privacy
 
-- No analytics, cookies or tracking. With in-browser models the app makes **no network requests at all** after the model download.
-- Model downloads come straight from Hugging Face and GitHub (the WebLLM model files) and are saved locally.
-- Model output is HTML-escaped before display, so a model can't inject code into the page.
-- API keys (only needed for cloud backends) stay in your browser's storage and are never exported.
+- **Your conversations never leave your computer** when you use in-browser models or local apps. There are no servers, analytics, cookies or tracking.
+- The only internet traffic is **downloading a model**: model files come from Hugging Face and the WebLLM project on GitHub. After that, the app works with the network switched off.
+- Chats are stored in your browser's local storage and, if you turn it on, in a backup file in a folder **you** choose.
+- API keys (only needed if you connect a cloud service yourself) are stored only in your browser and are never exported.
+- Anything the AI writes is shown as plain text, so it can't run code on the page.
+
+---
+
+## FAQ
+
+**Is it really free?**
+Yes. The app and the models are free, and there are no limits or subscriptions.
+
+**Does it work without internet?**
+Yes. Once a model is downloaded, the downloaded `index.html` works fully offline. The online version needs internet only to load the page.
+
+**Will my chats disappear when I close the tab?**
+No. They're saved automatically on your computer. See [Where your chats are saved](#where-your-chats-are-saved).
+
+**How good are the answers?**
+Good for everyday questions, explanations, writing help, summaries and simple code. They're less knowledgeable than big cloud AIs and can be wrong, so double-check important facts.
+
+**Why is the first answer slow?**
+The model is being loaded into your graphics memory. Later answers are faster.
+
+**Can I use it on my phone?**
+It's designed for laptops and desktops. Phones generally lack the graphics power and memory, and the layout isn't optimised for small screens yet.
+
+**Where exactly are the models stored?**
+Inside the browser's storage on your disk. Use **📦 Models → 🗑** to delete them. Clearing the browser's site data also removes them.
+
+**Can several people use it on one computer?**
+Each browser profile has its own chats and models. Use separate profiles, or separate browsers, for separate people.
+
+---
 
 ## Troubleshooting
 
-| Problem | Fix |
+| Problem | Solution |
 |---|---|
-| "This browser doesn't support WebGPU" | Use Chrome or Edge 113+ on a desktop or laptop and update your graphics driver. Firefox and Safari support is still limited. You can still use Ollama. |
-| Download stopped or failed | Check your connection and click Download again. Finished parts are kept. |
-| "Graphics card ran out of memory" | Pick a smaller model (Llama 3.2 1B, Qwen 2.5 0.5B). Close other GPU-heavy tabs and apps. |
-| Replies are slow | Smaller models are faster. The first reply after opening the app also includes loading the model into memory. |
-| Ollama / LM Studio not detected | See [Other ways to run models](#other-ways-to-run-models-optional): use `start.bat` / `start.sh` for Ollama, and turn on CORS in LM Studio. Then press **↻**. |
-| My chats or models are gone | Open the app the same way as before (same file or address, same browser). If you cleared browsing data, choose your backup folder again in **⚙ Settings → Backup to a folder**, and the app offers to restore your chats. |
-| Sidebar says "Backup paused" | The browser needs permission again to write to your folder (normal after a restart). Click it and choose **Allow**; Chrome's *Allow on every visit* avoids asking again. |
+| "This browser doesn't support WebGPU" | Use the latest Chrome or Edge on a laptop or desktop, and update your graphics driver. |
+| No download button / "no compatible graphics card" | Update your graphics driver. On laptops with two graphics chips, try plugging in the charger. You can still use Ollama instead. |
+| Download stopped or failed | Check your internet connection and click **Download** again. Finished parts are kept. |
+| "Graphics card ran out of memory" | Choose a smaller model and close other heavy tabs or games. |
+| Replies are very slow | Try a smaller model (Llama 3.2 1B or Qwen 2.5 0.5B). Plugging a laptop into power helps too. |
+| My chats or models are missing | Open the app the same way and in the same browser as before. If you cleared browser data, restore from your backup folder or an exported file. |
+| Sidebar says "Backup paused" | Click it and choose **Allow**. This is normal after restarting the browser. |
+| Ollama or LM Studio not found | See [Using Ollama, LM Studio…](#using-ollama-lm-studio-and-other-ai-apps): use `start.bat` / `start.sh` for Ollama, turn on CORS in LM Studio, then click **↻**. |
+| Something else | Press **F12 → Console**, copy any red errors, and [open an issue](https://github.com/saif-siddiqui06/local-ai-chat/issues). |
 
-## Project structure
+---
+
+## For developers
+
+### Project structure
 
 ```
 local-ai-chat/
-├── index.html                 # the whole app (UI, model engines, storage)
-├── vendor/web-llm.js          # WebLLM engine bundle (Apache-2.0), runs models in the browser
-├── vendor/THIRD_PARTY_LICENSES.txt
-├── start.bat / start.sh       # optional: serve on localhost (needed for Ollama)
-├── docs/screenshot.png
-├── LICENSE
-└── README.md
+├── index.html                      # the entire app: UI, storage, backends, model engine glue
+├── vendor/
+│   ├── web-llm.js                  # WebLLM 0.2.89 bundled as a classic script (works on file://)
+│   ├── THIRD_PARTY_LICENSES.txt
+│   └── README.md                   # how to rebuild/update the bundle
+├── start.bat / start.sh            # serve on http://localhost:8765 (needed for Ollama)
+├── docs/                           # screenshots
+├── CONTRIBUTING.md
+└── LICENSE
 ```
+
+### How it works
+
+```
+index.html (in your browser)
+ ├─ threads, messages, memory, settings ──► localStorage (+ optional folder backup)
+ ├─ each turn: system prompt + app facts + memory + recent history
+ │
+ ├─► WebLLM + WebGPU ──► model weights in IndexedDB / Cache Storage     (offline)
+ ├─► Chrome Gemini Nano (Prompt API)                                    (offline)
+ └─► fetch http://localhost:… ──► Ollama / LM Studio / llama.cpp / Jan  (offline)
+```
+
+- **No build step.** All app code is plain JavaScript in `index.html`. The only dependency is the WebLLM bundle in `vendor/`, loaded as a classic `<script>` because browsers block ES modules on `file://`.
+- **Model discovery:** on start-up the app checks the in-browser model registry, every enabled backend (`/api/tags` for Ollama, `/v1/models` for OpenAI-compatible servers) and Chrome's `LanguageModel` API.
+- **Context handling:** each request sends as much recent history as fits a character budget, which is tightened automatically for in-browser models with a 4K-token context.
+- **Storage keys** start with `lac.` in `localStorage`. The backup folder handle is kept in IndexedDB (`lac-kv`).
+
+### Run locally
+
+```sh
+./start.sh            # macOS / Linux
+start.bat             # Windows
+# or: python -m http.server 8765 --bind 127.0.0.1
+```
+
+Then open <http://localhost:8765>, or simply open `index.html` directly. See [CONTRIBUTING.md](CONTRIBUTING.md) for the manual test checklist.
+
+---
+
+## Roadmap
+
+Ideas for future versions. Contributions are welcome!
+
+- [ ] Mobile-friendly layout (collapsible sidebar)
+- [ ] Light theme
+- [ ] Attach images for vision models
+- [ ] Attach documents (PDF/TXT) and ask questions about them
+- [ ] Voice input and read-aloud
+- [ ] Installable app (PWA) so the online version also works offline
+- [ ] Translations of the interface
+
+---
 
 ## Contributing
 
-Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Bug reports, ideas and pull requests are all welcome.
 
-## Credits & license
+- Found a problem? [Open an issue](https://github.com/saif-siddiqui06/local-ai-chat/issues) with your browser, computer and the steps to reproduce it.
+- Want to help with code? Read [CONTRIBUTING.md](CONTRIBUTING.md) first. The main rule is that the app must keep working by opening `index.html` directly, offline, with no build step.
 
-- [WebLLM](https://github.com/mlc-ai/web-llm) by the MLC team (Apache-2.0) runs the in-browser models. The model weights are published by their creators (Meta, Alibaba Qwen, Google, Microsoft, Hugging Face) under their own licenses.
-- Local AI Chat is [MIT](LICENSE) © 2026 Saif Siddiqui.
+If you find the project useful, please give it a ⭐. It helps others discover it.
+
+---
+
+## Credits and license
+
+- **[WebLLM](https://github.com/mlc-ai/web-llm)** by the MLC team (Apache-2.0) runs the models inside the browser. Its license is in [`vendor/THIRD_PARTY_LICENSES.txt`](vendor/THIRD_PARTY_LICENSES.txt).
+- The **models** are created by Meta (Llama), Alibaba (Qwen), Google (Gemma), Microsoft (Phi) and Hugging Face (SmolLM), and are provided under their own licenses.
+- **Local AI Chat** is released under the [MIT License](LICENSE) © 2026 Saif Siddiqui.
