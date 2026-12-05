@@ -2,7 +2,7 @@
 
 # 🤖 Local AI Chat
 
-**A private AI chat app that runs entirely on your own computer, offline, free, and without installing anything.**
+**A private AI chat app that runs entirely on your own computer or phone, offline, free, and without installing anything.**
 
 [![Live demo](https://img.shields.io/badge/Live_demo-open_in_browser-5b7cf0)](https://saif-siddiqui06.github.io/local-ai-chat/)
 [![Download](https://img.shields.io/badge/Download-ZIP-2ea043)](https://github.com/saif-siddiqui06/local-ai-chat/archive/refs/heads/main.zip)
@@ -20,6 +20,7 @@
 - [Features](#features)
 - [Quick start (2 minutes)](#quick-start-2-minutes)
 - [Requirements](#requirements)
+- [Using it on a phone](#using-it-on-a-phone)
 - [User guide](#user-guide)
   - [The screen at a glance](#the-screen-at-a-glance)
   - [Downloading and managing models](#downloading-and-managing-models)
@@ -78,6 +79,7 @@ There's nothing to install and no account to create. The whole app is a single w
 | 🔌 **Connects to local AI apps** | Automatically detects Ollama, LM Studio, llama.cpp, Jan, any OpenAI-compatible server, and Chrome's built-in Gemini Nano. |
 | ✨ **Nice to use** | Answers stream in as they're written. Markdown and code blocks with a copy button, a Stop button, and a collapsible "thinking" view for reasoning models. |
 | 💾 **Export / import** | Move all chats and memory between browsers or computers with one file. |
+| 📱 **Phone-friendly and installable** | Works on phones with a slide-out menu, and recommends models small enough for your phone. Install it as an app that opens with no internet. |
 | 🪶 **Lightweight** | One HTML file plus the engine. No build step, no frameworks, easy to read and modify. |
 
 ---
@@ -97,7 +99,9 @@ Next time, just double-click `index.html` again. Your model and chats are alread
 
 ### Option B: use it online
 
-Open **https://saif-siddiqui06.github.io/local-ai-chat/** and follow steps 3–4 above. The page loads from GitHub, but the AI still runs on **your** computer. To use it with no internet at all, use Option A.
+Open **https://saif-siddiqui06.github.io/local-ai-chat/** and follow steps 3–4 above. The page loads from GitHub, but the AI still runs on **your** computer.
+
+To use the online version with no internet, **install it as an app**: click **📲 Install app** at the bottom of the sidebar, or the install icon in Chrome's address bar. The app then opens from your Start menu, Dock or home screen, even offline.
 
 ![The Models section: download a model once, then chat offline](docs/models.png)
 
@@ -107,7 +111,7 @@ Open **https://saif-siddiqui06.github.io/local-ai-chat/** and follow steps 3–4
 
 | What | Needed |
 |---|---|
-| **Browser** | **Google Chrome** or **Microsoft Edge**, version 113 or newer, on a laptop or desktop. |
+| **Browser** | **Google Chrome** or **Microsoft Edge**, version 113 or newer, on a laptop or desktop. On phones, see [Using it on a phone](#using-it-on-a-phone). |
 | **Graphics** | A graphics chip with WebGPU support. Almost every computer from the last ~6 years has one: Intel Iris/UHD, AMD Radeon, NVIDIA GeForce, Apple M1/M2/M3/M4. |
 | **Memory** | Small models need about 1 GB of graphics memory; larger ones need 2–4 GB. The app shows the requirement for each model. |
 | **Disk space** | 0.3–2.2 GB per downloaded model. |
@@ -117,11 +121,49 @@ Firefox and Safari have limited WebGPU support so far. On those browsers the app
 
 ---
 
+## Using it on a phone
+
+The app works on phones too. The AI runs on the phone itself, so it's private and works offline after the download, just like on a computer.
+
+**What you need**
+
+- **Android:** Chrome 121 or newer, on a phone from roughly the last 4 years.
+- **iPhone / iPad:** iOS 26 or newer (Safari). Older iOS versions can't run in-browser models.
+- About **4 GB of memory (RAM) or more** works best, plus 0.3–1 GB of free storage for a model.
+
+**Set it up**
+
+1. On your phone, open **https://saif-siddiqui06.github.io/local-ai-chat/**.
+2. **Install it as an app** so it opens from your home screen and works without internet:
+   - **Android (Chrome):** tap **☰ → 📲 Install app**, or the browser menu **⋮ → Install app / Add to Home screen**.
+   - **iPhone (Safari):** tap **Share → Add to Home Screen**.
+3. Open the app, then tap **⬇ Download …** on the welcome screen. Use Wi-Fi: models are 0.3–0.7 GB.
+4. Type a message and tap **Send**. On phones, the Enter key adds a new line.
+
+**Which model?** The app detects that it's on a phone and recommends one based on its memory:
+
+| Phone memory | Recommended model |
+|---|---|
+| 8 GB or more | Llama 3.2 1B |
+| 4–6 GB, or unknown (iPhone) | Qwen 2.5 0.5B |
+| Less than 4 GB | SmolLM2 360M |
+
+In **📦 Models**, the smallest models are listed first. Models above ~2 GB are marked **May be too big for a phone**, and the app asks before downloading one. Models your phone's graphics chip can't run at all are marked **Not supported on this device**.
+
+**Good to know**
+
+- Tap **☰** (top left) to open your chats, Models, Memory and Settings.
+- Phone models are small: answers are simpler than on a computer, and the phone may get warm during long replies.
+- Ollama, LM Studio and similar apps run on computers. On a phone, use the in-browser models.
+- Chats and models stay in the phone's browser. Uninstalling the app or clearing the browser's data deletes them, so use **⬇ Export** to keep a copy.
+
+---
+
 ## User guide
 
 ### The screen at a glance
 
-The **sidebar** on the left holds your chats and tools. The **top bar** shows the current chat and model. You type at the **bottom**.
+The **sidebar** on the left holds your chats and tools. On a phone it's hidden: tap **☰** to slide it in. The **top bar** shows the current chat and model. You type at the **bottom**.
 
 | Part | What it does |
 |---|---|
@@ -133,6 +175,7 @@ The **sidebar** on the left holds your chats and tools. The **top bar** shows th
 | **🧠 Memory** | See and edit what the AI remembers about you. |
 | **⚙ Settings** | Behaviour, backup, connected apps and data. |
 | **⬇ Export / ⬆ Import** | Save all chats to a file, or load them back. |
+| **📲 Install app** | Appears when the browser can install the app. Installed, it opens in its own window and works offline. |
 | **thread: …** | The current chat's ID. Click to copy it. |
 | **Model menu ▾** | Switch between your downloaded models and any detected AI apps. |
 | **↻** | Look for models again, for example after starting Ollama. |
@@ -156,7 +199,7 @@ If a download is interrupted, click **Download** again. Parts that already finis
 
 ### Chatting
 
-- Type in the box at the bottom and press **Enter** to send. Press **Shift + Enter** for a new line.
+- Type in the box at the bottom and press **Enter** to send. Press **Shift + Enter** for a new line. On phones and tablets, Enter adds a new line and you tap **Send**.
 - Answers appear word by word. Click **Stop** to end an answer early.
 - Code blocks have a **Copy** button.
 - Some models ("Thinking" models such as Qwen 3) show their reasoning in a collapsible **Thought process** section above the answer.
@@ -316,7 +359,10 @@ Good for everyday questions, explanations, writing help, summaries and simple co
 The model is being loaded into your graphics memory. Later answers are faster.
 
 **Can I use it on my phone?**
-It's designed for laptops and desktops. Phones generally lack the graphics power and memory, and the layout isn't optimised for small screens yet.
+Yes, on recent Android phones (Chrome) and on iPhones with iOS 26 or newer. The app recommends a small model that fits your phone, and you can install it to your home screen. See [Using it on a phone](#using-it-on-a-phone).
+
+**Can I install it like a normal app?**
+Yes. Open the online version and click **📲 Install app** (or use the browser's install option). It gets its own icon and window, and it opens with no internet.
 
 **Where exactly are the models stored?**
 Inside the browser's storage on your disk. Use **📦 Models → 🗑** to delete them. Clearing the browser's site data also removes them.
@@ -338,6 +384,7 @@ Each browser profile has its own chats and models. Use separate profiles, or sep
 | My chats or models are missing | Open the app the same way and in the same browser as before. If you cleared browser data, restore from your backup folder or an exported file. |
 | Sidebar says "Backup paused" | Click it and choose **Allow**. This is normal after restarting the browser. |
 | Ollama or LM Studio not found | See [Using Ollama, LM Studio…](#using-ollama-lm-studio-and-other-ai-apps): use `start.bat` / `start.sh` for Ollama, turn on CORS in LM Studio, then click **↻**. |
+| On a phone: the page reloads or crashes while loading a model | The model is too big for the phone's memory. Close other apps and pick the recommended or a **Tiny** model. |
 | Something else | Press **F12 → Console**, copy any red errors, and [open an issue](https://github.com/saif-siddiqui06/local-ai-chat/issues). |
 
 ---
@@ -354,6 +401,9 @@ local-ai-chat/
 │   ├── THIRD_PARTY_LICENSES.txt
 │   └── README.md                   # how to rebuild/update the bundle
 ├── start.bat / start.sh            # serve on http://localhost:8765 (needed for Ollama)
+├── manifest.webmanifest            # makes the app installable (PWA)
+├── sw.js                           # service worker: keeps the app's files for offline use
+├── icons/                          # app icons (SVG + PNG)
 ├── docs/                           # screenshots
 ├── CONTRIBUTING.md
 └── LICENSE
@@ -365,6 +415,7 @@ local-ai-chat/
 index.html (in your browser)
  ├─ threads, messages, memory, settings ──► localStorage (+ optional folder backup)
  ├─ each turn: system prompt + app facts + memory + recent history
+ ├─ sw.js (http/https only) ──► caches the app's own files so it opens offline
  │
  ├─► WebLLM + WebGPU ──► model weights in IndexedDB / Cache Storage     (offline)
  ├─► Chrome Gemini Nano (Prompt API)                                    (offline)
@@ -374,6 +425,8 @@ index.html (in your browser)
 - **No build step.** All app code is plain JavaScript in `index.html`. The only dependency is the WebLLM bundle in `vendor/`, loaded as a classic `<script>` because browsers block ES modules on `file://`.
 - **Model discovery:** on start-up the app checks the in-browser model registry, every enabled backend (`/api/tags` for Ollama, `/v1/models` for OpenAI-compatible servers) and Chrome's `LanguageModel` API.
 - **Context handling:** each request sends as much recent history as fits a character budget, which is tightened automatically for in-browser models with a 4K-token context.
+- **Installable app (PWA):** `sw.js` keeps a copy of `index.html`, the WebLLM bundle and the icons. The page is loaded network-first, so updates appear on the next visit; everything else is cache-first. It never touches the models' own caches. It isn't used when opening `index.html` from disk.
+- **Phones:** the layout switches below 760 px wide. The app detects phones (`navigator.userAgentData.mobile` or the user agent) and uses `navigator.deviceMemory` to pick the recommended model. Models whose largest GPU buffer exceeds the device's `maxStorageBufferBindingSize` are marked unsupported.
 - **Storage keys** start with `lac.` in `localStorage`. The backup folder handle is kept in IndexedDB (`lac-kv`).
 
 ### Run locally
@@ -392,12 +445,12 @@ Then open <http://localhost:8765>, or simply open `index.html` directly. See [CO
 
 Ideas for future versions. Contributions are welcome!
 
-- [ ] Mobile-friendly layout (collapsible sidebar)
+- [x] Mobile-friendly layout (slide-out sidebar, bottom-sheet dialogs)
 - [ ] Light theme
 - [ ] Attach images for vision models
 - [ ] Attach documents (PDF/TXT) and ask questions about them
 - [ ] Voice input and read-aloud
-- [ ] Installable app (PWA) so the online version also works offline
+- [x] Installable app (PWA) so the online version also works offline
 - [ ] Translations of the interface
 
 ---
