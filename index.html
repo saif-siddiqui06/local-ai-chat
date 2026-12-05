@@ -133,6 +133,22 @@ label.check{display:flex;gap:8px;align-items:center;margin:12px 0}
 .ep-row{display:grid;grid-template-columns:auto 1fr 170px auto;gap:6px;align-items:center;padding:8px;border:1px solid var(--border);border-radius:8px;margin-bottom:6px;background:var(--panel2)}
 .ep-row .ep-url{grid-column:2 / 4}
 .ep-row .ep-key{grid-column:2 / 4}
+[hidden]{display:none!important}
+.dlg-body button{white-space:nowrap}
+.side-foot .wide{grid-column:1 / -1;font-weight:600}
+.mrow{display:flex;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--border);border-radius:10px;margin-bottom:8px;background:var(--panel2)}
+.mrow .minfo{flex:1;min-width:0}
+.mrow .mname{font-weight:600;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.mrow .mact{display:flex;gap:6px;align-items:center;flex:0 0 auto}
+.prog{height:6px;background:var(--bg);border-radius:4px;overflow:hidden;margin-top:8px;border:1px solid var(--border)}
+.prog>div{height:100%;width:0;background:var(--accent);transition:width .2s}
+.ptext{font-size:12px;color:var(--muted);margin-top:4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.status-line{font-size:13px;padding:8px 12px;border-radius:8px;background:var(--panel2);border:1px solid var(--border);margin-bottom:10px}
+.status-line.ok{border-color:#2f5d43;color:#b9f5cf}
+.status-line.bad{border-color:#6b3434;color:#ffc2c2}
+.card.hero{border-color:var(--accent2);background:linear-gradient(180deg,#1b2140,var(--panel))}
+.card.hero .row{margin-top:10px;flex-wrap:wrap}
+.or-label{color:var(--muted);font-size:13px;margin:18px 0 8px}
 #toast{position:fixed;bottom:100px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--border);
   padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:10;max-width:80vw}
 #toast.show{opacity:1}
@@ -149,6 +165,7 @@ label.check{display:flex;gap:8px;align-items:center;margin:12px 0}
   </div>
   <div id="threadList"></div>
   <div class="side-foot">
+    <button id="modelsBtn" class="wide" title="Download models to use offline, and manage Ollama models">📦 Models</button>
     <button id="memBtn">🧠 Memory <span id="memCount"></span></button>
     <button id="setBtn">⚙ Settings</button>
     <button id="expBtn" title="Download all chats and memory as a JSON backup">⬇ Export</button>
@@ -224,6 +241,25 @@ label.check{display:flex;gap:8px;align-items:center;margin:12px 0}
   <div class="dlg-foot"><button data-close>Cancel</button><button class="primary" id="setSave">Save</button></div>
 </dialog>
 
+<!-- Models -->
+<dialog id="modelsDlg" class="wide">
+  <div class="dlg-head">📦 Models <button class="icon" data-close>✕</button></div>
+  <div class="dlg-body">
+    <h4>Download a model into this browser</h4>
+    <p class="small" style="margin-top:0">No install needed. The model runs on your computer's graphics card (WebGPU) and is saved inside this browser.
+      Download it once with internet; after that, chat works <b>completely offline</b> and nothing leaves your device.</p>
+    <div id="gpuStatus" class="status-line">Checking your graphics card…</div>
+    <div id="builtinList"></div>
+    <div class="row" style="justify-content:space-between;margin-top:4px;flex-wrap:wrap">
+      <label class="check" style="margin:0"><input type="checkbox" id="showAllModels"> Show all available models</label>
+      <span class="small" id="storageInfo"></span>
+    </div>
+    <h4>Ollama models <span class="small" style="font-weight:400">(optional — for bigger, faster models)</span></h4>
+    <div id="ollamaMgr"><p class="small">Checking for Ollama…</p></div>
+  </div>
+  <div class="dlg-foot"><button class="primary" data-close>Done</button></div>
+</dialog>
+
 <!-- Help -->
 <dialog id="helpDlg" class="wide">
   <div class="dlg-head">Connect a model <button class="icon" data-close>✕</button></div>
@@ -247,6 +283,7 @@ const K = {
   threads: 'lac.threads',
   memory:  'lac.memory',
   settings:'lac.settings',
+  builtin: 'lac.builtin',   // ids of models downloaded into this browser
   msgs: id => 'lac.msgs.' + id,
 };
 const DEFAULT_SYSTEM =
@@ -265,6 +302,20 @@ const NANO_OPTS = {
 };
 const NANO_MAX_HISTORY = 60;
 const SCAN_TIMEOUT_MS = 2500;
+
+/* Models that run inside the browser (WebLLM + WebGPU). Sizes are approximate downloads. */
+const BUILTIN_CATALOG = [
+  { base: 'Llama-3.2-1B-Instruct',       name: 'Llama 3.2 1B',        gb: 0.7, tag: 'Recommended',    desc: 'Good all-rounder, fast on most laptops' },
+  { base: 'Qwen2.5-0.5B-Instruct',       name: 'Qwen 2.5 0.5B',       gb: 0.3, tag: 'Tiny',           desc: 'Smallest and fastest; for older or low-memory computers' },
+  { base: 'SmolLM2-360M-Instruct',       name: 'SmolLM2 360M',        gb: 0.3, tag: 'Tiny',           desc: 'Very small; basic answers only' },
+  { base: 'gemma3-1b-it',                name: 'Gemma 3 1B',          gb: 0.7, tag: '',               desc: "Google's small model, good at writing" },
+  { base: 'Qwen2.5-1.5B-Instruct',       name: 'Qwen 2.5 1.5B',       gb: 0.9, tag: '',               desc: 'Stronger reasoning, many languages' },
+  { base: 'Qwen2.5-Coder-1.5B-Instruct', name: 'Qwen 2.5 Coder 1.5B', gb: 0.9, tag: 'Coding',         desc: 'Tuned for programming help' },
+  { base: 'Qwen3-1.7B',                  name: 'Qwen 3 1.7B',         gb: 1.0, tag: 'Thinking',       desc: 'Shows its reasoning before answering' },
+  { base: 'Llama-3.2-3B-Instruct',       name: 'Llama 3.2 3B',        gb: 1.8, tag: 'Better quality', desc: 'Noticeably smarter; needs a decent graphics card' },
+  { base: 'Qwen2.5-3B-Instruct',         name: 'Qwen 2.5 3B',         gb: 1.8, tag: '',               desc: 'Strong all-rounder; needs a decent graphics card' },
+  { base: 'Phi-3.5-mini-instruct',       name: 'Phi 3.5 mini',        gb: 2.2, tag: '',               desc: "Microsoft's 3.8B model; best on stronger GPUs" },
+];
 
 /* ---------- storage helpers ---------- */
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
@@ -289,6 +340,104 @@ let available = [], selected = null, scanning = false, nanoStatus = 'missing';
 let session = null, sessionFor = null, sessionStale = false;   // Gemini Nano session
 let busy = false, abortCtl = null, lastUsage = null;
 const droppedNoted = {};
+
+/* =========================================================================
+   In-browser engine (WebLLM). Loaded from vendor/web-llm.js as a classic
+   script so it also works when index.html is opened straight from disk.
+   ========================================================================= */
+const WL = { lib: null, engine: null, gpu: null, loadedId: null, loadingId: null, loading: null, downloading: null, onProgress: null };
+const webllmReady = new Promise(resolve => {
+  if (window.webllm) return resolve(window.webllm);
+  const s = document.createElement('script');
+  s.src = 'vendor/web-llm.js';
+  s.onload = () => resolve(window.webllm || null);
+  s.onerror = () => resolve(null);
+  document.head.append(s);
+}).then(lib => (WL.lib = lib));
+
+async function checkGPU() {
+  if (!navigator.gpu) return { ok: false, reason: "This browser doesn't support WebGPU, which in-browser models need. Use Chrome or Edge (version 113 or newer) on a laptop or desktop." };
+  try {
+    const a = await navigator.gpu.requestAdapter();
+    if (!a) return { ok: false, reason: 'No compatible graphics card or driver was found for WebGPU. Updating your graphics driver may help.' };
+    const i = a.info || {};
+    return { ok: true, f16: a.features.has('shader-f16'), name: [i.vendor, i.architecture].filter(Boolean).join(' ') };
+  } catch (e) { return { ok: false, reason: 'WebGPU error: ' + e.message }; }
+}
+const wlAppConfig = () => ({ ...WL.lib.prebuiltAppConfig, cacheBackend: location.protocol === 'file:' ? 'indexeddb' : 'cache' });
+const wlRecords = () => (WL.lib?.prebuiltAppConfig.model_list || []).filter(m => !m.model_type);
+const wlRecord = id => wlRecords().find(m => m.model_id === id);
+/** Pick the best build of a model for this GPU (16-bit if supported, else 32-bit). */
+function wlResolve(base) {
+  const ids = new Set(wlRecords().map(m => m.model_id));
+  const f16 = `${base}-q4f16_1-MLC`, f32 = `${base}-q4f32_1-MLC`;
+  if (WL.gpu?.f16 && ids.has(f16)) return f16;
+  if (ids.has(f32)) return f32;
+  return null;
+}
+function wlAllIds() {
+  const ids = wlRecords().map(m => m.model_id);
+  return ids.filter(id => {
+    if (/q4f16|q0f16/.test(id)) return !!WL.gpu?.f16;
+    if (/q4f32/.test(id)) return !(WL.gpu?.f16 && ids.includes(id.replace('q4f32', 'q4f16')));
+    return true;
+  });
+}
+function wlName(id) {
+  const c = BUILTIN_CATALOG.find(c => id === `${c.base}-q4f16_1-MLC` || id === `${c.base}-q4f32_1-MLC`);
+  return c ? c.name : id.replace(/-MLC$/, '');
+}
+const wlRegistry = () => load(K.builtin, []);
+const wlSetRegistry = ids => save(K.builtin, [...new Set(ids)]);
+
+async function scanBuiltin() {
+  const lib = await webllmReady;
+  if (!WL.gpu) WL.gpu = await checkGPU();
+  if (!lib || !WL.gpu.ok) return [];
+  const reg = wlRegistry(), present = [];
+  for (const id of reg) {
+    if (!wlRecord(id)) continue;
+    try { if (await lib.hasModelInCache(id, wlAppConfig())) present.push(id); } catch {}
+  }
+  if (present.length !== reg.length) wlSetRegistry(present);
+  return present.map(id => ({ key: 'builtin::' + id, ep: 'builtin', group: 'In this browser (offline)', model: id, label: wlName(id) }));
+}
+
+/** Load a model into the GPU, downloading it first if it isn't cached yet. */
+async function wlLoad(id, onProgress) {
+  const lib = await webllmReady;
+  if (!lib) throw new Error('The in-browser engine (vendor/web-llm.js) is missing. Download the full project, not just index.html.');
+  if (WL.loadedId === id && WL.engine) return WL.engine;
+  while (WL.loading) { try { await WL.loading; } catch {} if (WL.loadedId === id) return WL.engine; }
+  WL.onProgress = onProgress;
+  WL.loading = (async () => {
+    if (!WL.engine) WL.engine = new lib.MLCEngine({ appConfig: wlAppConfig(), initProgressCallback: r => WL.onProgress?.(r) });
+    WL.loadedId = null; WL.loadingId = id;
+    await WL.engine.reload(id);
+    WL.loadedId = id;
+  })();
+  try { await WL.loading; } finally { WL.loading = null; WL.loadingId = null; }
+  return WL.engine;
+}
+function friendlyEngineError(e) {
+  const m = (e && (e.message || e.name)) || String(e);
+  if (/Failed to fetch|NetworkError|network/i.test(m)) return 'Download failed — check your internet connection and try again (finished parts are kept).';
+  if (/QuotaExceeded|quota/i.test(m)) return 'Not enough browser storage. Free up disk space or delete other models.';
+  if (/device lost|out of memory|OOM|allocate/i.test(m)) return 'Your graphics card ran out of memory. Try a smaller model.';
+  if (/shader-f16|f16/i.test(m)) return "This graphics card can't run that build. Try another model.";
+  return m;
+}
+/** Load the selected in-browser model in the background so the first reply is quick. */
+async function preloadSelected() {
+  if (selected?.ep !== 'builtin' || WL.loadedId === selected.model || WL.loadingId === selected.model) return;
+  const id = selected.model;
+  try {
+    await wlLoad(id, r => showBanner(`⏳ Loading <b>${esc(wlName(id))}</b> into memory… ${Math.round(r.progress * 100)}%`));
+    if (selected?.model === id) renderBanner();
+  } catch (e) {
+    if (selected?.model === id) showBanner('⚠ Could not load the model: ' + esc(friendlyEngineError(e)));
+  }
+}
 
 /* =========================================================================
    Backends & model discovery
@@ -330,6 +479,7 @@ async function scan() {
     try { return (await listModels(e)).map(m => ({ key: e.id + '::' + m, ep: e.id, group: e.name, model: m, label: m })); }
     catch { return []; }
   });
+  jobs.unshift(scanBuiltin());
   jobs.push(scanNano());
   available = (await Promise.all(jobs)).flat();
   scanning = false;
@@ -339,7 +489,17 @@ async function scan() {
   renderBanner();
   if (!getMsgs(current).length) renderMessages();
   if ($('#helpDlg').open) $('#helpBody').innerHTML = guideHTML();
+  preloadSelected();
   return available;
+}
+function selectModel(key) {
+  const m = available.find(a => a.key === key);
+  if (!m) return;
+  selected = m; settings.model = key; save(K.settings, settings);
+  dropSession(); lastUsage = null;
+  renderModelSelect(); updateUsage(); renderBanner();
+  if (!getMsgs(current).length) renderMessages();
+  preloadSelected();
 }
 
 function renderModelSelect() {
@@ -360,7 +520,7 @@ function renderModelSelect() {
 }
 
 function renderBanner() {
-  if (scanning) return;
+  if (scanning || WL.loadingId) return;   // keep the loading-progress banner visible
   if (!available.length && getMsgs(current).length)
     showBanner('⚠ No model is connected. Start Ollama, LM Studio or another backend, then press ↻ — or click <b>?</b> for help.');
   else if (selected?.ep === 'nano' && nanoStatus !== 'available')
@@ -388,11 +548,20 @@ function guideHTML() {
     : '';
   const nanoText = { available: 'ready ✅', downloadable: 'supported — downloads on first use', downloading: 'downloading…',
                      unavailable: 'not supported on this device', missing: 'not enabled in this browser' }[nanoStatus] || nanoStatus;
+  const rec = BUILTIN_CATALOG[0], recId = WL.lib && WL.gpu?.ok ? wlResolve(rec.base) : null;
+  let hero;
+  if (!WL.lib) hero = `<p class="small">The in-browser engine file <code>vendor/web-llm.js</code> wasn't found. Download the full project to use offline models.</p>`;
+  else if (!WL.gpu) hero = `<p class="small">Checking your graphics card…</p>`;
+  else if (!WL.gpu.ok) hero = `<p class="small">✗ ${esc(WL.gpu.reason)} You can still use one of the apps below.</p>`;
+  else hero = `<p class="small" style="margin:0">No install needed. Download a model once (internet needed), then chat <b>completely offline</b>. It runs on your graphics card and nothing leaves your computer.</p>
+      <div class="row">${recId ? `<button class="primary" data-quickdl="${esc(recId)}">⬇ Download ${esc(rec.name)} (≈${rec.gb} GB, recommended)</button>` : ''}
+      <button data-action="models">See all models</button></div>`;
   return `
     <div class="guide">
       ${found}
-      <p class="lead">This app talks to an AI model running <b>on your own computer</b>. Set up any one option below, then press <b>↻ Scan again</b>.</p>
-      <div class="card"><h3>1 · Ollama <span class="tag good">easiest</span></h3><ol>
+      <div class="card hero"><h3>⬇ Download a model into this browser <span class="tag good">easiest · works offline</span></h3>${hero}</div>
+      <p class="or-label">Or use an AI app you already have on this computer, then press <b>↻ Scan again</b>:</p>
+      <div class="card"><h3>1 · Ollama</h3><ol>
         <li>Install it from <a href="https://ollama.com/download" target="_blank" rel="noopener">ollama.com/download</a> (Windows, macOS, Linux).</li>
         <li>Download a model in a terminal: <code>ollama pull llama3.2</code> <span class="small">(≈2 GB — also try <code>gemma3:4b</code> or <code>qwen3:4b</code>)</span></li>
         <li>Keep Ollama running (it starts in the background after install).</li>
@@ -475,9 +644,9 @@ const stripThink = s => String(s || '').replace(/<think>[\s\S]*?(<\/think>|$)/g,
 const isChatMsg = m => (m.role === 'user' || m.role === 'assistant') && m.content;
 
 /** System prompt + as much recent history as fits in the character budget + the new message. */
-function buildMessages(prior, text) {
+function buildMessages(prior, text, budgetChars = Math.max(2000, +settings.historyChars || 20000)) {
   const hist = prior.filter(isChatMsg).map(m => ({ role: m.role, content: m.role === 'assistant' ? stripThink(m.content) : m.content }));
-  let budget = Math.max(2000, +settings.historyChars || 20000) - text.length;
+  let budget = budgetChars - text.length;
   const keep = [];
   for (let i = hist.length - 1; i >= 0; i--) {
     budget -= hist[i].content.length;
@@ -606,16 +775,63 @@ async function* nanoStream(prior, text, signal) {
   }
 }
 
+/* ---------- In-browser model (WebLLM) ---------- */
+/** Some small models don't accept a system message: fold it into the first user message instead. */
+function mergeSystem(msgs) {
+  const [sys, ...rest] = msgs;
+  if (sys?.role !== 'system') return msgs;
+  const i = rest.findIndex(m => m.role === 'user');
+  if (i >= 0) rest[i] = { ...rest[i], content: sys.content + '\n\n' + rest[i].content };
+  return rest;
+}
+const isSystemPromptError = e => /system/i.test(((e && e.name) || '') + ' ' + ((e && e.message) || ''));
+
+async function* builtinStream(id, prior, text, signal) {
+  const engine = await wlLoad(id, r => showBanner(`⏳ Loading <b>${esc(wlName(id))}</b> into memory… ${Math.round(r.progress * 100)}%`));
+  renderBanner();
+  const ctx = wlRecord(id)?.overrides?.context_window_size || 4096;
+  const budget = Math.min(+settings.historyChars || 20000, Math.max(1500, Math.floor((ctx - 1200) * 2.5)));
+  const { messages, dropped } = buildMessages(prior, text, budget);
+  noteDropped(dropped);
+  const onAbort = () => { try { engine.interruptGenerate(); } catch {} };
+  signal?.addEventListener('abort', onAbort);
+  try {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      let got = false;
+      try {
+        const params = { messages: attempt ? mergeSystem(messages) : messages, stream: true, stream_options: { include_usage: true } };
+        if (settings.temperature !== '' && settings.temperature != null) params.temperature = +settings.temperature;
+        const chunks = await engine.chat.completions.create(params);
+        for await (const c of chunks) {
+          const d = c.choices?.[0]?.delta;
+          if (d?.content) { got = true; yield { content: d.content }; }
+          if (c.usage) yield { usage: { prompt: c.usage.prompt_tokens, completion: c.usage.completion_tokens } };
+        }
+        break;
+      } catch (e) {
+        if (attempt === 0 && !got && isSystemPromptError(e)) continue;
+        throw e;
+      }
+    }
+    if (signal?.aborted) throw new DOMException('Stopped', 'AbortError');
+  } finally { signal?.removeEventListener('abort', onAbort); }
+}
+
+function noteDropped(dropped) {
+  if (dropped > (droppedNoted[current] || 0)) {
+    droppedNoted[current] = dropped;
+    note(`ℹ Long chat: only the most recent messages are sent to the model (${dropped} older ones are still saved here).`);
+  }
+}
+
 /** Route one chat turn to the selected backend. */
 async function* streamChat(m, prior, text, signal) {
   if (m.ep === 'nano') { yield* nanoStream(prior, text, signal); return; }
+  if (m.ep === 'builtin') { yield* builtinStream(m.model, prior, text, signal); return; }
   const e = endpoint(m.ep);
   if (!e) throw new Error('That backend was removed. Pick another model.');
   const { messages, dropped } = buildMessages(prior, text);
-  if (dropped > (droppedNoted[current] || 0)) {
-    droppedNoted[current] = dropped;
-    note(`ℹ Long chat: only the most recent messages are sent to the model (${dropped} older ones are still saved here). You can raise the limit in ⚙ Settings.`);
-  }
+  noteDropped(dropped);
   yield* (e.type === 'ollama' ? ollamaStream(e, m.model, messages, signal) : openaiStream(e, m.model, messages, signal));
 }
 
@@ -632,12 +848,14 @@ async function send(textArg) {
     return;
   }
   if (!selected) {
-    toast('No model connected yet.');
-    if (!scanning) { await scan(); if (!selected) { openHelp(); return; } }
+    toast('No model yet — download one to get started.');
+    if (!scanning) { await scan(); if (!selected) { openModels(); return; } }
     else return;
   }
 
   const model = selected;
+  // the in-browser engine runs one request at a time: let a background memory check finish first
+  if (model.ep === 'builtin' && extractionPromise) await extractionPromise;
   clearInput();
   const prior = getMsgs(current);
   setMsgs(current, [...prior, { role: 'user', content: text, ts: Date.now() }]);
@@ -661,7 +879,11 @@ async function send(textArg) {
   } catch (e) {
     sessionStale = true;
     if (e.name === 'AbortError' || e.name === 'TimeoutError') { if (content) content += '\n\n_(stopped)_'; }
-    else { console.error(e); note('⚠ ' + (e.message || e.name || 'Something went wrong'), true); }
+    else {
+      console.error(e);
+      if (model.ep === 'builtin') renderBanner();
+      note('⚠ ' + (model.ep === 'builtin' ? friendlyEngineError(e) : (e.message || e.name || 'Something went wrong')), true);
+    }
   } finally {
     abortCtl = null;
     setBusy(false);
@@ -744,10 +966,13 @@ Do NOT extract: questions, requests, temporary things, facts about other people 
 Write each fact as one short sentence starting with "User" (example: "User is learning Flask.").
 Most messages contain no such facts; then return an empty list.
 Reply with JSON only, in the form {"facts": ["..."]}.`;
-let extracting = false;
+let extracting = false, extractionPromise = null;
 
-async function extractMemory(m, userText) {
+function extractMemory(m, userText) {
   if (extracting || userText.length < 12 || userText.startsWith('/')) return;
+  extractionPromise = runExtraction(m, userText).finally(() => { extractionPromise = null; });
+}
+async function runExtraction(m, userText) {
   extracting = true;
   const known = memory.length ? memory.map(x => '- ' + x.text).join('\n') : '(none)';
   const q = `Known facts:\n${known}\n\nUser message:\n"""${userText.slice(0, 2000)}"""\n\nReturn JSON like {"facts": ["User ..."]}.`;
@@ -760,6 +985,14 @@ async function extractMemory(m, userText) {
       const schema = { type: 'object', properties: { facts: { type: 'array', items: { type: 'string' }, maxItems: 3 } }, required: ['facts'] };
       try { out = await s.prompt(q, { responseConstraint: schema, signal: ctl.signal }); }
       catch { out = await s.prompt(q, { signal: ctl.signal }); }
+    } else if (m.ep === 'builtin') {
+      if (WL.loadedId !== m.model) return;           // model was switched; skip quietly
+      const messages = [{ role: 'system', content: EXTRACT_SYSTEM }, { role: 'user', content: q }];
+      const base = { temperature: 0, max_tokens: 200 };
+      let r;
+      try { r = await WL.engine.chat.completions.create({ ...base, messages, response_format: { type: 'json_object' } }); }
+      catch { r = await WL.engine.chat.completions.create({ ...base, messages: mergeSystem(messages) }); }
+      out = r.choices?.[0]?.message?.content || '';
     } else {
       const e = endpoint(m.ep); if (!e) return;
       const messages = [{ role: 'system', content: EXTRACT_SYSTEM }, { role: 'user', content: q }];
@@ -875,7 +1108,7 @@ function renderMessages() {
   const msgs = getMsgs(current);
   if (!msgs.length) {
     if (!available.length && !scanning) {
-      box.innerHTML = `<h2 style="max-width:760px;margin:2vh auto 4px;padding:0 20px">Connect a model to start</h2>` + guideHTML() +
+      box.innerHTML = `<h2 style="max-width:760px;margin:2vh auto 4px;padding:0 20px">Welcome! Get a model to start chatting</h2>` + guideHTML() +
         `<div style="text-align:center;margin:14px 0 30px"><button class="primary" data-action="rescan">↻ Scan again</button></div>`;
       return;
     }
@@ -931,6 +1164,168 @@ function openHelp() { $('#helpBody').innerHTML = guideHTML(); if (!$('#helpDlg')
 async function copyText(text) {
   try { await navigator.clipboard.writeText(text); }
   catch { const ta = document.createElement('textarea'); ta.value = text; document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+}
+
+/* =========================================================================
+   📦 Models dialog — in-browser downloads + Ollama model manager
+   ========================================================================= */
+const fmtGB = b => b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.round((b || 0) / 1e6) + ' MB';
+
+function openModels() {
+  if (!$('#modelsDlg').open) $('#modelsDlg').showModal();
+  renderBuiltinList(); renderOllamaMgr(); renderStorage();
+}
+
+async function renderBuiltinList() {
+  const box = $('#builtinList'), gs = $('#gpuStatus');
+  const lib = await webllmReady;
+  if (!WL.gpu) WL.gpu = await checkGPU();
+  if (!lib) { gs.className = 'status-line bad'; gs.textContent = "✗ The in-browser engine file (vendor/web-llm.js) wasn't found. Download the full project from GitHub."; box.innerHTML = ''; return; }
+  if (!WL.gpu.ok) { gs.className = 'status-line bad'; gs.textContent = '✗ ' + WL.gpu.reason + ' You can still use Ollama below.'; box.innerHTML = ''; return; }
+  gs.className = 'status-line ok';
+  gs.textContent = '✓ Your browser can run models offline (WebGPU)' + (WL.gpu.name ? ' · ' + WL.gpu.name : '');
+  const reg = new Set(wlRegistry());
+  const rows = $('#showAllModels').checked
+    ? wlAllIds().map(id => ({ id, name: id.replace(/-MLC$/, ''), desc: '', gb: null, tag: '' }))
+    : BUILTIN_CATALOG.map(c => ({ ...c, id: wlResolve(c.base) })).filter(c => c.id);
+  // downloaded models first
+  rows.sort((a, b) => reg.has(b.id) - reg.has(a.id));
+  box.innerHTML = rows.map(c => builtinRowHTML(c, reg.has(c.id))).join('');
+}
+function builtinRowHTML(c, have) {
+  const rec = wlRecord(c.id);
+  const info = [c.desc, c.gb ? `≈${c.gb} GB download` : '',
+    rec?.vram_required_MB ? `needs ~${(rec.vram_required_MB / 1024).toFixed(1)} GB graphics memory` : ''].filter(Boolean).join(' · ');
+  const isDl = WL.downloading === c.id, inUse = selected?.key === 'builtin::' + c.id;
+  const actions = have
+    ? `<button class="primary" data-wuse="${esc(c.id)}"${inUse ? ' disabled' : ''}>${inUse ? 'In use' : 'Use'}</button>
+       <button class="icon" data-wdel="${esc(c.id)}" title="Delete from this browser">🗑</button>`
+    : `<button data-wdl="${esc(c.id)}"${WL.downloading ? ' disabled' : ''}>${isDl ? 'Downloading…' : '⬇ Download'}</button>`;
+  return `<div class="mrow" data-wid="${esc(c.id)}"><div class="minfo">
+      <div class="mname">${esc(c.name)} ${c.tag ? `<span class="tag${c.tag === 'Recommended' ? ' good' : ''}">${esc(c.tag)}</span>` : ''}
+        ${have ? '<span class="tag good">✓ On this computer</span>' : ''}</div>
+      <div class="small">${esc(info)}</div>
+      <div class="prog"${isDl ? '' : ' hidden'}><div></div></div><div class="ptext"${isDl ? '' : ' hidden'}>Starting…</div>
+    </div><div class="mact">${actions}</div></div>`;
+}
+function showRowProgress(id, r) {
+  const row = document.querySelector(`#builtinList .mrow[data-wid="${CSS.escape(id)}"]`);
+  const pct = Math.round((r.progress || 0) * 100);
+  if (row) {
+    row.querySelector('.prog').hidden = false; row.querySelector('.ptext').hidden = false;
+    row.querySelector('.prog > div').style.width = pct + '%';
+    row.querySelector('.ptext').textContent = `${pct}% — ${r.text || ''}`;
+  }
+  showBanner(`⬇ Downloading <b>${esc(wlName(id))}</b>… ${pct}% — you can keep using the app. To cancel, reload the page.`);
+}
+async function wlDownload(id) {
+  if (WL.downloading || WL.loadingId) { toast('Another model is loading — please wait for it to finish.'); return; }
+  try { await navigator.storage?.persist?.(); } catch {}   // ask the browser not to auto-delete models
+  WL.downloading = id;
+  renderBuiltinList();
+  try {
+    await wlLoad(id, r => showRowProgress(id, r));
+    wlSetRegistry([...wlRegistry(), id]);
+    toast(`✅ ${wlName(id)} is ready — it now works offline.`);
+    WL.downloading = null;
+    await scan();
+    selectModel('builtin::' + id);
+  } catch (e) {
+    console.error(e);
+    toast('⚠ ' + friendlyEngineError(e));
+    showBanner('⚠ Download failed: ' + esc(friendlyEngineError(e)));
+  } finally {
+    WL.downloading = null;
+    if ($('#modelsDlg').open) { renderBuiltinList(); renderStorage(); }
+  }
+}
+async function wlDelete(id) {
+  if (busy && selected?.model === id) { toast('Stop the reply first.'); return; }
+  if (!confirm(`Delete ${wlName(id)} from this browser?\nYou can download it again any time.`)) return;
+  try {
+    if (WL.loadedId === id) { await WL.engine.unload(); WL.loadedId = null; }
+    await WL.lib.deleteModelAllInfoInCache(id, wlAppConfig());
+  } catch (e) { console.warn('delete:', e); }
+  wlSetRegistry(wlRegistry().filter(x => x !== id));
+  toast(`Deleted ${wlName(id)}.`);
+  await scan();
+  renderBuiltinList(); renderStorage();
+}
+async function renderStorage() {
+  try {
+    const est = await navigator.storage?.estimate?.();
+    const kept = await navigator.storage?.persisted?.();
+    if (est) $('#storageInfo').textContent = `Browser storage used: ${fmtGB(est.usage)} of ${fmtGB(est.quota)} available${kept ? ' · protected from auto-cleanup ✓' : ''}`;
+  } catch {}
+}
+
+/* ---------- Ollama model manager ---------- */
+let pulling = null;
+const ollamaEndpoint = () => settings.endpoints.find(e => e.type === 'ollama' && e.enabled !== false && e.url);
+async function renderOllamaMgr() {
+  const box = $('#ollamaMgr'), e = ollamaEndpoint();
+  if (!e) { box.innerHTML = '<p class="small">No Ollama backend is enabled (see ⚙ Settings → Backends).</p>'; return; }
+  let models;
+  try {
+    const r = await fetch(baseUrl(e) + '/api/tags', { signal: timeoutSignal(SCAN_TIMEOUT_MS) });
+    models = (await r.json()).models || [];
+  } catch {
+    box.innerHTML = `<p class="small">Ollama isn't running at <code>${esc(baseUrl(e))}</code>. That's fine — in-browser models above work without it.
+      For bigger and faster models, install <a href="https://ollama.com/download" target="_blank" rel="noopener">Ollama</a> and manage its models here.</p>`;
+    return;
+  }
+  box.innerHTML = `<p class="small" style="margin-top:0">✓ Ollama is running. Its models are stored by Ollama on your disk and work offline.</p>` +
+    (models.length ? models.map(m => `<div class="mrow"><div class="minfo"><div class="mname">${esc(m.name)}</div>
+        <div class="small">${fmtGB(m.size)}${m.details?.parameter_size ? ' · ' + esc(m.details.parameter_size) + ' parameters' : ''}</div></div>
+        <div class="mact"><button class="icon" data-odel="${esc(m.name)}" title="Delete from Ollama">🗑</button></div></div>`).join('')
+      : '<p class="small">No Ollama models yet.</p>') +
+    `<div class="row" style="margin-top:10px"><input id="pullName" class="field" placeholder="Model to download, e.g. llama3.2 or qwen3:4b">
+       <button id="pullBtn"${pulling ? ' disabled' : ''}>⬇ Download</button></div>
+     <div class="suggest" style="justify-content:flex-start;margin-top:8px">
+       ${['llama3.2', 'gemma3:4b', 'qwen3:4b', 'phi4-mini', 'deepseek-r1:7b'].map(n => `<button data-opick="${n}">${n}</button>`).join('')}</div>
+     <div id="pullProg"${pulling ? '' : ' hidden'}><div class="prog"><div></div></div><div class="ptext"></div></div>
+     <p class="small">Browse every model at <a href="https://ollama.com/library" target="_blank" rel="noopener">ollama.com/library</a>.</p>`;
+}
+async function ollamaPull(name) {
+  const e = ollamaEndpoint();
+  name = (name || '').trim();
+  if (!e || !name || pulling) return;
+  pulling = name;
+  await renderOllamaMgr();
+  const set = (pct, text) => {
+    const p = $('#pullProg'); if (!p) return;
+    p.hidden = false;
+    if (pct != null) p.querySelector('.prog > div').style.width = pct + '%';
+    p.querySelector('.ptext').textContent = text;
+  };
+  try {
+    const res = await request(e, '/api/pull', { model: name, name, stream: true });
+    for await (const line of readLines(res.body)) {
+      if (!line.trim()) continue;
+      let j; try { j = JSON.parse(line); } catch { continue; }
+      if (j.error) throw new Error(j.error);
+      const pct = j.total ? Math.round((j.completed || 0) / j.total * 100) : null;
+      set(pct, `${name}: ${j.status}${j.total ? ` — ${fmtGB(j.completed || 0)} / ${fmtGB(j.total)}` : ''}`);
+    }
+    toast(`✅ ${name} downloaded`);
+    await scan();
+  } catch (err) {
+    toast('⚠ ' + err.message);
+  } finally {
+    pulling = null;
+    if ($('#modelsDlg').open) renderOllamaMgr();
+  }
+}
+async function ollamaDelete(name) {
+  const e = ollamaEndpoint(); if (!e) return;
+  if (!confirm(`Delete ${name} from Ollama?`)) return;
+  try {
+    const r = await fetch(baseUrl(e) + '/api/delete', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: name, name }) });
+    if (!r.ok) throw new Error(await r.text());
+    toast(`Deleted ${name}.`);
+    await scan();
+  } catch (err) { toast('⚠ Could not delete: ' + err.message); }
+  renderOllamaMgr();
 }
 
 /* =========================================================================
@@ -1015,15 +1410,25 @@ $('#input').addEventListener('input', autoGrow);
 $('#input').addEventListener('keydown', e => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!busy) send(); }
 });
-$('#modelSel').onchange = e => {
-  selected = available.find(a => a.key === e.target.value) || null;
-  settings.model = selected?.key || ''; save(K.settings, settings);
-  dropSession(); lastUsage = null; updateUsage(); renderBanner(); renderModelSelect();
-  if (!getMsgs(current).length) renderMessages();
-};
+$('#modelSel').onchange = e => selectModel(e.target.value);
 $('#rescanBtn').onclick = async () => { const n = (await scan())?.length ?? 0; toast(n ? `Found ${n} model(s).` : 'No models found — click ? for setup help.'); };
 $('#helpBtn').onclick = openHelp;
+$('#modelsBtn').onclick = openModels;
+$('#showAllModels').onchange = renderBuiltinList;
+$('#modelsDlg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.wdl) wlDownload(b.dataset.wdl);
+  else if (b.dataset.wuse) { selectModel('builtin::' + b.dataset.wuse); renderBuiltinList(); toast(`Using ${wlName(b.dataset.wuse)}.`); }
+  else if (b.dataset.wdel) wlDelete(b.dataset.wdel);
+  else if (b.dataset.odel) ollamaDelete(b.dataset.odel);
+  else if (b.dataset.opick) { $('#pullName').value = b.dataset.opick; $('#pullName').focus(); }
+  else if (b.id === 'pullBtn') ollamaPull($('#pullName').value);
+});
+$('#modelsDlg').addEventListener('keydown', e => { if (e.target.id === 'pullName' && e.key === 'Enter') ollamaPull(e.target.value); });
 document.addEventListener('click', async e => {
+  const quick = e.target.closest('[data-quickdl]');
+  if (quick) { $('#helpDlg').open && $('#helpDlg').close(); openModels(); wlDownload(quick.dataset.quickdl); return; }
+  if (e.target.closest('[data-action="models"]')) { $('#helpDlg').open && $('#helpDlg').close(); openModels(); return; }
   if (e.target.closest('[data-action="rescan"]')) {
     const n = (await scan())?.length ?? 0;
     toast(n ? `Found ${n} model(s).` : 'Still no models found.');

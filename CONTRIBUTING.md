@@ -1,6 +1,6 @@
 # Contributing to Local AI Chat
 
-Thanks for helping out! The project keeps one rule above all: the app stays a single `index.html` with **no dependencies and no build step**, so anyone can read it, host it, or open it offline.
+Thanks for helping out! The project keeps one rule above all: the app must work by **opening `index.html` straight from disk, offline, with no build step**. All app code lives in `index.html`; the only bundled dependency is the WebLLM engine in `vendor/` (see [vendor/README.md](vendor/README.md) for how to update it). Don't load anything from a CDN.
 
 ## Run it while developing
 
@@ -22,6 +22,7 @@ ollama pull llama3.2:1b
 
 Please check by hand:
 
+- [ ] Opening `index.html` directly (file://): **📦 Models** downloads a small model (e.g. SmolLM2 360M), chat works, and after turning Wi-Fi off and reloading it still works.
 - [ ] Models are detected, and **↻** rescans after a backend starts or stops.
 - [ ] Sending, streaming and **Stop** work on Ollama **and** an OpenAI-compatible server (LM Studio or llama.cpp).
 - [ ] Threads: create, switch, rename, delete, search; the page reload keeps everything.
