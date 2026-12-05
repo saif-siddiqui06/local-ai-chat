@@ -134,6 +134,10 @@ label.check{display:flex;gap:8px;align-items:center;margin:12px 0}
 .ep-row .ep-url{grid-column:2 / 4}
 .ep-row .ep-key{grid-column:2 / 4}
 [hidden]{display:none!important}
+.backup-status{font-size:12px;color:var(--muted);padding:6px 14px;border-top:1px solid var(--border);cursor:pointer;
+  overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.backup-status:hover{color:var(--text)}
+.backup-status.warn{color:#ffd58a}
 .dlg-body button{white-space:nowrap}
 .side-foot .wide{grid-column:1 / -1;font-weight:600}
 .mrow{display:flex;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--border);border-radius:10px;margin-bottom:8px;background:var(--panel2)}
@@ -164,6 +168,7 @@ label.check{display:flex;gap:8px;align-items:center;margin:12px 0}
     <input id="search" placeholder="Search chats…" autocomplete="off">
   </div>
   <div id="threadList"></div>
+  <div id="backupStatus" class="backup-status" hidden role="button" tabindex="0"></div>
   <div class="side-foot">
     <button id="modelsBtn" class="wide" title="Download models to use offline, and manage Ollama models">📦 Models</button>
     <button id="memBtn">🧠 Memory <span id="memCount"></span></button>
@@ -228,6 +233,9 @@ label.check{display:flex;gap:8px;align-items:center;margin:12px 0}
       <label>Ollama context window (num_ctx tokens)<input id="ollamaCtx" class="field" type="number" min="1024" step="1024"></label>
     </div>
 
+    <h4>Backup to a folder</h4>
+    <div id="backupBox"></div>
+
     <h4>Backends</h4>
     <p class="small" style="margin-top:0">The app scans these addresses for models when it opens. Turn off the ones you don't use.
       “OpenAI-compatible” covers LM Studio, llama.cpp, Jan, LocalAI, vLLM, Groq, OpenRouter, OpenAI and more.
@@ -236,6 +244,8 @@ label.check{display:flex;gap:8px;align-items:center;margin:12px 0}
     <div class="row"><button id="epAdd">＋ Add backend</button><button id="epReset">Reset to defaults</button></div>
 
     <h4>Data</h4>
+    <p class="small" style="margin-top:0">Chats, memory and settings are saved automatically in this browser on this computer.
+      They stay after closing the tab, restarting or going offline, and are removed only if you clear the browser's site data.</p>
     <button id="wipeBtn" style="color:var(--danger)">Delete all chats &amp; memory</button>
   </div>
   <div class="dlg-foot"><button data-close>Cancel</button><button class="primary" id="setSave">Save</button></div>
@@ -319,12 +329,165 @@ const BUILTIN_CATALOG = [
 
 /* ---------- storage helpers ---------- */
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
-const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { toast('⚠ Could not save — browser storage is full. Export and delete old chats.'); } };
+const save = (k, v) => {
+  try { localStorage.setItem(k, JSON.stringify(v)); } catch { toast('⚠ Could not save — browser storage is full. Export and delete old chats.'); }
+  if (k !== K.builtin) scheduleBackup();
+};
 const clone = o => JSON.parse(JSON.stringify(o));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() :
   'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
 const getMsgs = id => load(K.msgs(id), []);
 const setMsgs = (id, m) => save(K.msgs(id), m);
+
+/* =========================================================================
+   Automatic backup to a folder on disk (File System Access API — Chrome/Edge).
+   The folder handle is kept in IndexedDB; the file is rewritten after changes.
+   ========================================================================= */
+const BACKUP_FILE = 'local-ai-chat-backup.json';
+const Backup = { handle: null, status: 'off', lastSaved: 0, timer: null, error: '' };   // status: off|ok|paused|error|unsupported
+const backupSupported = typeof window.showDirectoryPicker === 'function';
+
+function kvOpen() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('lac-kv', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+async function kvGet(k) {
+  const db = await kvOpen();
+  return new Promise((res, rej) => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+}
+async function kvSet(k, v) {
+  const db = await kvOpen();
+  return new Promise((res, rej) => {
+    const t = db.transaction('kv', 'readwrite'), s = t.objectStore('kv');
+    v === undefined ? s.delete(k) : s.put(v, k);
+    t.oncomplete = () => res(); t.onerror = () => rej(t.error);
+  });
+}
+async function readBackupFile(dir) {
+  try { const fh = await dir.getFileHandle(BACKUP_FILE); return JSON.parse(await (await fh.getFile()).text()); }
+  catch { return null; }
+}
+
+async function initBackup() {
+  if (!backupSupported) {
+    // a folder may still have been set up some other way (e.g. tests); otherwise feature is unavailable
+    try { Backup.handle = await kvGet('backupDir'); } catch {}
+    if (!Backup.handle) { Backup.status = 'unsupported'; renderBackupUI(); return; }
+  } else {
+    try { Backup.handle = await kvGet('backupDir'); } catch {}
+  }
+  if (!Backup.handle) { Backup.status = 'off'; renderBackupUI(); return; }
+  let p = 'prompt';
+  try { p = await Backup.handle.queryPermission({ mode: 'readwrite' }); } catch {}
+  Backup.status = p === 'granted' ? 'ok' : 'paused';
+  renderBackupUI();
+  if (Backup.status !== 'ok') return;
+  // app is empty but the folder has chats (e.g. browser storage was cleared): offer to restore instead of overwriting
+  const existing = await readBackupFile(Backup.handle);
+  const appChats = threads.filter(t => getMsgs(t.id).length).length;
+  if (existing?.threads?.length && appChats === 0 &&
+      confirm(`Your backup folder "${Backup.handle.name}" has ${existing.threads.length} saved chat(s), but the app is empty.\n\nRestore them now?`))
+    await importData(existing, { ask: false });
+  scheduleBackup(0);
+}
+async function chooseBackupFolder() {
+  let dir;
+  try { dir = await window.showDirectoryPicker({ id: 'local-ai-chat', mode: 'readwrite', startIn: 'documents' }); }
+  catch (e) { if (e.name !== 'AbortError') toast('⚠ ' + e.message); return; }
+  await connectBackupFolder(dir);
+}
+async function connectBackupFolder(dir) {
+  // never overwrite an existing backup without offering to restore it first
+  const existing = await readBackupFile(dir);
+  if (existing?.threads?.length) {
+    const when = existing.exportedAt ? new Date(existing.exportedAt).toLocaleString() : 'an earlier date';
+    if (confirm(`This folder already has a backup with ${existing.threads.length} chat(s), saved ${when}.\n\nRestore those chats into the app now? (Chats you have now are kept.)`))
+      await importData(existing, { ask: false });
+  }
+  Backup.handle = dir; Backup.status = 'ok';
+  await kvSet('backupDir', dir);
+  await writeBackup();
+  toast(`✅ Auto-backup is on — saving to the folder "${dir.name}".`);
+  sessionStale = true;
+}
+async function resumeBackup() {   // must run from a click (browser permission prompt)
+  if (!Backup.handle) return;
+  try {
+    const p = await Backup.handle.requestPermission({ mode: 'readwrite' });
+    Backup.status = p === 'granted' ? 'ok' : 'paused';
+    if (p === 'granted') { await writeBackup(); toast('✅ Auto-backup resumed.'); }
+  } catch (e) { Backup.status = 'error'; Backup.error = e.message; }
+  renderBackupUI();
+}
+async function stopBackup() {
+  await kvSet('backupDir', undefined);
+  Backup.handle = null; Backup.status = backupSupported ? 'off' : 'unsupported';
+  renderBackupUI(); sessionStale = true;
+  toast('Auto-backup turned off. The backup file is still in the folder.');
+}
+async function restoreFromBackup() {
+  if (!Backup.handle) return;
+  if (Backup.status !== 'ok') await resumeBackup();
+  const d = await readBackupFile(Backup.handle);
+  if (!d) { toast(`No ${BACKUP_FILE} found in "${Backup.handle.name}".`); return; }
+  await importData(d, { ask: true });
+}
+function scheduleBackup(delay = 1500) {
+  if (Backup.status !== 'ok' || !Backup.handle) return;
+  clearTimeout(Backup.timer);
+  Backup.timer = setTimeout(writeBackup, delay);
+}
+async function writeBackup() {
+  if (!Backup.handle) return;
+  try {
+    const fh = await Backup.handle.getFileHandle(BACKUP_FILE, { create: true });
+    const w = await fh.createWritable();
+    await w.write(JSON.stringify(backupData(), null, 2));
+    await w.close();
+    Backup.lastSaved = Date.now(); Backup.status = 'ok'; Backup.error = '';
+  } catch (e) {
+    console.warn('Backup failed:', e);
+    Backup.status = e.name === 'NotAllowedError' || e.name === 'SecurityError' ? 'paused' : 'error';
+    Backup.error = e.message;
+  }
+  renderBackupUI();
+}
+function renderBackupUI() {
+  const side = document.querySelector('#backupStatus'), box = document.querySelector('#backupBox');
+  if (!side || !box) return;
+  const name = Backup.handle ? esc(Backup.handle.name) : '';
+  const time = Backup.lastSaved ? new Date(Backup.lastSaved).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+  side.hidden = Backup.status === 'unsupported';
+  side.className = 'backup-status' + (Backup.status === 'paused' || Backup.status === 'error' ? ' warn' : '');
+  side.innerHTML = {
+    off:    '💾 Auto-backup to a folder: <u>off</u>',
+    ok:     `💾 Backed up to “${name}”${time ? ' · ' + time : ''}`,
+    paused: '⚠ Backup paused — <u>click to resume</u>',
+    error:  '⚠ Backup problem — <u>click for details</u>',
+    unsupported: '',
+  }[Backup.status];
+  side.title = Backup.status === 'ok' ? `Saved to ${Backup.handle?.name}/${BACKUP_FILE}` : '';
+
+  if (Backup.status === 'unsupported') {
+    box.innerHTML = `<p class="small" style="margin-top:0">Automatic backup to a folder needs Chrome or Edge on a computer. You can still use <b>⬇ Export</b> to save a backup file by hand.</p>`;
+  } else if (Backup.status === 'off') {
+    box.innerHTML = `<p class="small" style="margin-top:0">Your chats are already saved in this browser. For an extra copy on your disk, pick a folder (for example <i>Documents</i>):
+      the app then saves all chats and memory to <code>${BACKUP_FILE}</code> there after every message — offline, no cloud. It survives even clearing browser data.</p>
+      <button class="primary" data-backup="choose">📁 Choose backup folder…</button>`;
+  } else {
+    const state = { ok: `✓ On — saving to folder <b>${name}</b> → <code>${BACKUP_FILE}</code>${time ? `. Last saved ${time}.` : '.'}`,
+                    paused: `⚠ Paused — the browser needs your permission again to write to <b>${name}</b>.`,
+                    error: `⚠ Could not write to <b>${name}</b>: ${esc(Backup.error)}` }[Backup.status];
+    box.innerHTML = `<p class="small" style="margin-top:0">${state}</p><div class="row" style="flex-wrap:wrap">
+      ${Backup.status !== 'ok' ? '<button class="primary" data-backup="resume">Resume backups</button>' : '<button data-backup="now">Save now</button>'}
+      <button data-backup="restore">Restore chats from this folder</button>
+      <button data-backup="choose">Change folder…</button>
+      <button data-backup="stop">Turn off</button></div>`;
+  }
+}
 
 /* ---------- state ---------- */
 let threads  = load(K.threads, []);              // [{id,title,createdAt,updatedAt}]
@@ -630,8 +793,23 @@ function makeTitle(text) {
 /* =========================================================================
    Prompt building
    ========================================================================= */
+/** Facts about this app, so the model answers questions about it correctly instead of guessing. */
+function appFacts() {
+  const model = selected ? `${selected.label} (via ${selected.group})` : 'a local AI model';
+  const backup = Backup.status === 'ok' && Backup.handle
+    ? `Everything is also backed up automatically to the file "${BACKUP_FILE}" in the folder "${Backup.handle.name}" on the user's disk.`
+    : 'For an extra copy on disk, the user can turn on automatic backup to a folder in Settings, or use the Export and Import buttons.';
+  return `About this app (only mention it if the user asks): You are ${model}, running inside "Local AI Chat", ` +
+    `an app in the user's web browser. The model runs on the user's own computer, so chatting works without internet and nothing is sent to the cloud. ` +
+    `Chats, long-term memory and settings are saved automatically on this computer in the browser's local storage. ` +
+    `They remain after closing the tab or browser, restarting the computer, or going offline. ` +
+    `They are deleted only if the user clears the browser's site data or uses a private/incognito window. ${backup} ` +
+    `The user can save facts about themselves with "/remember ..." or in the Memory panel, and download more models in the Models panel.`;
+}
+
 function systemPrompt() {
   let s = (settings.systemPrompt || '').trim() || DEFAULT_SYSTEM;
+  s += '\n\n' + appFacts();
   s += `\n\nToday's date is ${new Date().toDateString()}.`;
   if (memory.length) {
     s += "\n\nThings you remember about the user from earlier conversations " +
@@ -1359,10 +1537,13 @@ function readEpList() {
 /* =========================================================================
    Export / import / wipe
    ========================================================================= */
-function exportAll() {
+function backupData() {
   const { endpoints, ...safeSettings } = settings;   // API keys are never exported
-  const data = { app: 'local-ai-chat', version: 2, exportedAt: new Date().toISOString(), settings: safeSettings, memory,
+  return { app: 'local-ai-chat', version: 2, exportedAt: new Date().toISOString(), settings: safeSettings, memory,
     threads: threads.map(t => ({ ...t, messages: getMsgs(t.id) })) };
+}
+function exportAll() {
+  const data = backupData();
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
   a.download = `local-ai-chat-backup-${new Date().toISOString().slice(0, 10)}.json`;
@@ -1370,11 +1551,14 @@ function exportAll() {
   toast(`Exported ${threads.length} chat(s) and ${memory.length} memory item(s).`);
 }
 async function importAll(file) {
+  try { await importData(JSON.parse(await file.text()), { ask: true }); }
+  catch (e) { alert('Import failed: ' + e.message); }
+}
+async function importData(d, { ask = true } = {}) {
   if (busy) { toast('Stop the reply first.'); return; }
   try {
-    const d = JSON.parse(await file.text());
-    if (!Array.isArray(d.threads)) throw new Error('This is not a Local AI Chat backup file.');
-    if (!confirm(`Import ${d.threads.length} chat(s) and ${(d.memory || []).length} memory item(s)?\nChats with the same thread ID will be replaced.`)) return;
+    if (!d || !Array.isArray(d.threads)) throw new Error('This is not a Local AI Chat backup file.');
+    if (ask && !confirm(`Import ${d.threads.length} chat(s) and ${(d.memory || []).length} memory item(s)?\nChats with the same thread ID will be replaced.`)) return;
     for (const t of d.threads) {
       if (!t || !t.id) continue;
       const { messages = [], ...meta } = t;
@@ -1393,8 +1577,9 @@ async function importAll(file) {
   } catch (e) { alert('Import failed: ' + e.message); }
 }
 function wipeAll() {
-  if (!confirm('Delete ALL chats and ALL memory from this browser?\nTip: use Export first if you want a backup.')) return;
-  Object.keys(localStorage).filter(k => k.startsWith('lac.') && k !== K.settings).forEach(k => localStorage.removeItem(k));
+  const note = Backup.status === 'ok' ? `\n\nAuto-backup is on, so the backup file in "${Backup.handle.name}" will be emptied too.` : '';
+  if (!confirm('Delete ALL chats and ALL memory from this browser?\nTip: use Export first if you want a backup.' + note)) return;
+  Object.keys(localStorage).filter(k => k.startsWith('lac.') && k !== K.settings && k !== K.builtin).forEach(k => localStorage.removeItem(k));
   threads = []; memory = []; current = null; dropSession();
   renderMemCount(); $('#setDlg').close(); newChat();
   toast('All chats and memory deleted.');
@@ -1504,6 +1689,22 @@ $('#setSave').onclick = () => {
 };
 $('#wipeBtn').onclick = wipeAll;
 
+// folder backup
+$('#backupBox').addEventListener('click', e => {
+  const a = e.target.closest('[data-backup]')?.dataset.backup;
+  if (a === 'choose') chooseBackupFolder();
+  else if (a === 'resume') resumeBackup();
+  else if (a === 'now') writeBackup().then(() => toast(Backup.status === 'ok' ? 'Backup saved.' : 'Backup failed — see Settings.'));
+  else if (a === 'restore') restoreFromBackup();
+  else if (a === 'stop') stopBackup();
+});
+const onBackupStatus = () => {
+  if (Backup.status === 'paused') resumeBackup();
+  else { $('#setBtn').click(); setTimeout(() => $('#backupBox').scrollIntoView({ block: 'center' }), 50); }
+};
+$('#backupStatus').onclick = onBackupStatus;
+$('#backupStatus').onkeydown = e => { if (e.key === 'Enter') onBackupStatus(); };
+
 // export / import
 $('#expBtn').onclick = exportAll;
 $('#impBtn').onclick = () => $('#impFile').click();
@@ -1524,6 +1725,7 @@ window.addEventListener('hashchange', () => {
   else if (threads.length) openThread(threads[0].id);
   else newChat();
   scanning = false;
+  initBackup();
   scan();
 })();
 </script>

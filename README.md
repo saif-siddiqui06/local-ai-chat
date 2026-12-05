@@ -31,7 +31,9 @@ That's it. Next time you open `index.html`, the model is already there, **even w
 - **🔌 Also connects to local AI apps.** It automatically detects Ollama, LM Studio, llama.cpp, Jan, any OpenAI-compatible server, and Chrome's built-in Gemini Nano. You can download and delete Ollama models from the same Models section.
 - **🧵 Threads.** Separate conversations, each with its own ID. Rename, delete, search, and link to a chat with `#thread=<id>`.
 - **🧠 Long-term memory.** Facts about you ("I'm learning Flask") are remembered across all threads, either picked up automatically or saved with `/remember …`. You can view and delete everything in memory.
-- **💬 Chat history.** Saved in your browser and still there after restarts. Long chats are trimmed automatically to fit the model.
+- **💬 Chat history.** Saved automatically on your computer and still there after closing the tab, restarting or going offline. Long chats are trimmed automatically to fit the model.
+- **📁 Automatic backup to a folder.** Pick a folder once (e.g. *Documents*), and all chats and memory are saved to `local-ai-chat-backup.json` there after every message. No cloud, and it survives even clearing browser data. Restore with one click. *(Chrome / Edge)*
+- **🙋 The AI knows the app.** It's told how the app stores and backs up your chats, so it answers questions about the app correctly instead of guessing.
 - **✨ A good chat experience.** Replies stream in as they're written. It renders Markdown, code blocks have a copy button, there's a Stop button, and reasoning models show their "thinking" in a collapsible block.
 - **💾 Backup.** Export and import all chats and memory as one JSON file.
 - **No build step.** Plain HTML and JavaScript you can read and change.
@@ -86,6 +88,7 @@ To use Ollama with the online version, allow the site once and then restart Olla
 
 - Each message sends the system prompt, your long-term memory, as much recent history as fits the model's context window, and your new message.
 - In-browser models are stored in the browser's own storage: IndexedDB when you open the file, the Cache API on a website. The app asks the browser to keep them permanently, so they aren't cleaned up automatically.
+- **Where are my chats?** They're saved automatically in the browser's local storage on your computer, and stay there after closing the tab or browser, restarting or going offline. They're only removed if you clear the browser's site data or use an incognito window. For a copy on disk, turn on **⚙ Settings → Backup to a folder**. After Chrome restarts, it may ask you once to allow writing to the folder again; click **Backup paused → resume** in the sidebar.
 - **Your data belongs to the browser and the address you used.** The downloaded `index.html`, `localhost:8765` and the online version each keep their own chats and models. Use **Export / Import** to move chats between them.
 
 ## Privacy
@@ -104,7 +107,8 @@ To use Ollama with the online version, allow the site once and then restart Olla
 | "Graphics card ran out of memory" | Pick a smaller model (Llama 3.2 1B, Qwen 2.5 0.5B). Close other GPU-heavy tabs and apps. |
 | Replies are slow | Smaller models are faster. The first reply after opening the app also includes loading the model into memory. |
 | Ollama / LM Studio not detected | See [Other ways to run models](#other-ways-to-run-models-optional): use `start.bat` / `start.sh` for Ollama, and turn on CORS in LM Studio. Then press **↻**. |
-| My chats or models are gone | Open the app the same way as before (same file or address, same browser). Clearing browsing data deletes them, so export your chats regularly. |
+| My chats or models are gone | Open the app the same way as before (same file or address, same browser). If you cleared browsing data, choose your backup folder again in **⚙ Settings → Backup to a folder**, and the app offers to restore your chats. |
+| Sidebar says "Backup paused" | The browser needs permission again to write to your folder (normal after a restart). Click it and choose **Allow**; Chrome's *Allow on every visit* avoids asking again. |
 
 ## Project structure
 
